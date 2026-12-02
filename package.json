@@ -50,22 +50,22 @@
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "dotenv": "^18.0.9",
-    "fast-xml-parser": "^5.12.0",
+    "dotenv": "^18.0.10",
+    "fast-xml-parser": "^5.12.1",
     "jszip": "^3.10.2",
     "unpdf": "^1.9.1",
     "zod": "^4.6.7",
     "zotero-api-client": "^0.53.0"
   },
   "devDependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.319",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.334",
     "@anthropic-ai/mcpb": "2.1.2",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "citeproc": "^2.4.63",
     "esbuild": "0.28.2",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
