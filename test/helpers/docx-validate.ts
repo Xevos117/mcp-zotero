@@ -240,6 +240,17 @@ async function checkPackage(zip: JSZip, errors: string[]): Promise<void> {
   }
 }
 
+/**
+ * Forma neutra per confrontare testo visibile, itemData e rendering CSL: entità decodificate, apostrofi e virgolette
+ * tipografici resi dritti, spazi non separabili resi normali (citeproc scrive "O’Brien", Word può avere "O'Brien").
+ */
+export function foldText(s: string): string {
+  return decodeXml(s)
+    .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u2033]/g, '"')
+    .replace(/[\u00A0\u202F]/g, " ");
+}
+
 function firstFamily(item: Record<string, any>): string | undefined {
   const a = item.author?.[0];
   return (a?.family || a?.literal || undefined) as string | undefined;
@@ -365,16 +376,19 @@ function compareKeyParts(report: DocxReport, style: CitationStyle, c: CitationFi
     if (visible.join(",") !== expected.join(",")) report.mismatches.push(`${where}: numeri ${visible} ≠ ${expected}`);
     return;
   }
+  const visibleText = foldText(c.visible);
+  const renderedText = foldText(rendered);
   for (const ci of c.json.citationItems ?? []) {
-    const family = firstFamily(ci.itemData ?? {});
+    const rawFamily = firstFamily(ci.itemData ?? {});
+    const family = rawFamily && foldText(rawFamily);
     const y = year(ci.itemData ?? {});
     // suppress-author (pandoc -@K): l'autore è volutamente assente dal testo e dal rendering, si controlla solo l'anno
     const suppressed = ci["suppress-author"] === true;
-    if (!suppressed && family && !c.visible.includes(family)) report.mismatches.push(`${where}: cognome "${family}" assente dal testo visibile`);
-    if (!suppressed && family && !rendered.includes(family)) report.mismatches.push(`${where}: cognome "${family}" assente dal rendering CSL`);
-    if (y && !c.visible.includes(y)) report.mismatches.push(`${where}: anno ${y} assente dal testo visibile`);
-    if (y && !rendered.includes(y)) report.mismatches.push(`${where}: anno ${y} assente dal rendering CSL`);
-    if (!y && !c.visible.includes("n.d.")) report.mismatches.push(`${where}: voce senza anno ma "n.d." assente`);
+    if (!suppressed && family && !visibleText.includes(family)) report.mismatches.push(`${where}: cognome "${rawFamily}" assente dal testo visibile`);
+    if (!suppressed && family && !renderedText.includes(family)) report.mismatches.push(`${where}: cognome "${rawFamily}" assente dal rendering CSL`);
+    if (y && !visibleText.includes(y)) report.mismatches.push(`${where}: anno ${y} assente dal testo visibile`);
+    if (y && !renderedText.includes(y)) report.mismatches.push(`${where}: anno ${y} assente dal rendering CSL`);
+    if (!y && !visibleText.includes("n.d.")) report.mismatches.push(`${where}: voce senza anno ma "n.d." assente`);
   }
 }
 
