@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Dependencies
+
+- `dotenv` 18.0.9 → 18.0.10
+- `fast-xml-parser` 5.12.0 → 5.12.1
+- `@anthropic-ai/claude-agent-sdk` 0.3.319 → 0.3.334 (dev)
+- `@types/node` 26.6.6 → 26.6.11 (dev)
+- `vitest` 5.1.0 → 5.1.2 (dev)
+
 ## [2.1.1] - 2026-11-23
 
 ### Dependencies
