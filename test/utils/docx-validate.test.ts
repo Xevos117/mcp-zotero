@@ -157,6 +157,14 @@ describe("validatore docx (test/helpers/docx-validate.ts)", () => {
     expect(r.errors.join("\n")).toMatch(/formattedCitation "\(Smith, 2023\)" ≠ testo visibile "\(Jones, 2023\)"/);
   });
 
+  it("DV-09b apostrofo dritto o tipografico e & nel nome non sono differenze rispetto a citeproc", async () => {
+    const OBRIEN = { type: "report", title: "Annual Report", author: [{ literal: "O'Brien & Sons" }], issued: { "date-parts": [[2022]] } };
+    const body = `<w:p>${generateZoteroFieldCode([item(URI_A, OBRIEN)], "(O'Brien & Sons, 2022)")}</w:p>` + generateBibliographyFieldCode();
+    const r = await validateDocx(await makeDocx(body));
+    expect(r.errors).toEqual([]);
+    expect(r.mismatches).toEqual([]);
+  });
+
   it("DV-09 testo visibile con cognome o anno sbagliati → differenza rispetto a citeproc", async () => {
     const r = await validateDocx(await makeDocx(goodBody(["(Smyth, 2022)", "(Smith, 2023; Doe & Roe, 2019)"])));
     expect(r.errors).toEqual([]);
