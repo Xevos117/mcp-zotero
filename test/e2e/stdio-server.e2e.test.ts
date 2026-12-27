@@ -111,7 +111,7 @@ describe("e2e: build/server.js su stdio", () => {
     fake.net.on("GET", `${ITEMS}/top`, zLibraryQuery([article("AAAARRRR"), article("BBBB2222")]));
     const out = await call(s, "search_library", { query: "attention" });
     expect(out.isError).toBe(false);
-    expect(out.json.map((i: { key: string }) => i.key)).toEqual(["AAAARRRR", "BBBB2222"]);
+    expect(out.json.items.map((i: { key: string }) => i.key)).toEqual(["AAAARRRR", "BBBB2222"]);
     const req = fake.net.requests("GET", `${ITEMS}/top`).at(-1)!;
     expect(req.url.searchParams.get("q")).toBe("attention");
     expect(req.headers.get("zotero-api-key")).toBe("e2e-fake-key");

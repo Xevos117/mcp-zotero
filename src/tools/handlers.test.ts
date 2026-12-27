@@ -361,7 +361,7 @@ describe("search_library", () => {
       TEST_USER_ID
     );
 
-    const parsed = JSON.parse(result.content[0].text);
+    const parsed = JSON.parse(result.content[0].text).items;
     expect(parsed).toHaveLength(1);
     expect(parsed[0].title).toBe("Deep Learning for Natural Language Processing");
     expect(parsed[0].authors).toBe("John Smith, Jane Doe");
@@ -384,7 +384,7 @@ describe("search_library", () => {
     const { mock, getStub } = createZoteroApiMock([fullItemFixture]);
     const result = await handleToolCall("search_library", {}, mock, TEST_USER_ID);
 
-    const parsed = JSON.parse(result.content[0].text);
+    const parsed = JSON.parse(result.content[0].text).items;
     expect(parsed).toHaveLength(1);
     expect(parsed[0].title).toBe("Deep Learning for Natural Language Processing");
     expect(parsed[0].dateAdded).toBe("2024-02-01T10:30:00Z");
@@ -430,7 +430,7 @@ describe("search_library", () => {
       TEST_USER_ID
     );
 
-    const parsed = JSON.parse(result.content[0].text);
+    const parsed = JSON.parse(result.content[0].text).items;
     expect(parsed[0]).not.toHaveProperty("dateAdded");
   });
 

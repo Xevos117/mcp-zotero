@@ -8,7 +8,7 @@ import { Harness, startHarness } from "../helpers/mcp-harness.js";
  */
 
 const EXPECTED: Record<string, { required: string[]; properties: string[] }> = {
-  search_library: { required: [], properties: ["query", "sort", "direction", "limit", "include_children"] },
+  search_library: { required: [], properties: ["query", "sort", "direction", "limit", "include_children", "full_text", "tags", "start"] },
   get_collections: { required: [], properties: ["include_trashed"] },
   get_collection_items: { required: ["collectionKey"], properties: ["collectionKey", "excludeAttachments"] },
   get_items_details: { required: ["item_keys"], properties: ["item_keys", "include_abstract"] },
@@ -78,6 +78,7 @@ describe("tools/list (MCP)", () => {
     expect(props("search_library").direction.default).toBe("desc");
     expect(props("search_library").limit.default).toBe(25);
     expect(props("search_library").include_children.default).toBe(false);
+    expect(props("search_library").full_text.default).toBe(false);
     expect([...props("inject_citations").style.enum].sort()).toEqual(["apa", "chicago", "harvard", "ieee", "vancouver"]);
     expect(props("inject_citations").style.default).toBe("apa");
     expect([...props("inject_citations").format.enum].sort()).toEqual(["docx", "odt"]);

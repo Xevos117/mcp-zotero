@@ -64,7 +64,7 @@ test normali. Non restano `it.fails` nella suite.
 ## search_library (`test/tools/search-library.test.ts`)
 | ID | Scenario | Atteso |
 |---|---|---|
-| SL-01 | query | GET /items/top `q`, sort=dateAdded, direction=desc, limit=25, API key; lista formattata con dateAdded |
+| SL-01 | query | GET /items/top `q`, sort=dateAdded, direction=desc, limit=25, API key; `total_items` e `items` formattati con dateAdded |
 | SL-02 | senza query | nessun `q` |
 | SL-03 | query di soli spazi / con spazi | trattata come nessuna query: elenca gli item (nessun errore), `q` omesso; query con spazi trimmata |
 | SL-04 | limit 500 | limit=100 |
@@ -79,6 +79,10 @@ test normali. Non restano `it.fails` nella suite.
 | SL-15 | 403 con corpo "Invalid key" | `details` "Invalid key"; `hint`: riprovare non serve, pagina zotero.org/settings/keys, ZOTERO_API_KEY nelle impostazioni del server, riavvio del client; nessuna chiave né URL dell'API nel testo |
 | SL-16 | 429 con Retry-After: 12 | `retry_after_s` 12, `hint` "Wait 12 s and retry once…" |
 | SL-17 | `include_children` true / false / non booleano | GET /items con i figli e il loro `parentItem` / GET /items/top / isError di validazione |
+| SL-18 | 5 voci, `limit: 2` / `start` oltre la fine | `total_items` sempre 5, `truncated` e `next_start` fino all'ultima pagina, nessun doppione / "No items from this start" col totale |
+| SL-19 | `tags` con spazi, `&`, trattino iniziale | un solo parametro `tag`, valori in OR; escape del trattino solo all'inizio del valore |
+| SL-20 | `tags` senza risultati | `available_tags`: i simili, altrimenti i più usati; se la lettura dei tag fallisce, risultato vuoto senza `available_tags` |
+| SL-21 | `full_text` con e senza `query` | `qmode=everything` / isError, nessuna chiamata HTTP |
 
 ## get_collections (`get-collections.test.ts`)
 | ID | Scenario | Atteso |
@@ -911,7 +915,7 @@ gruppo `mzt-test…` quando è verificata (riga "pulizia avanzi gruppo"), perch�
 | File | Casi |
 |---|---|
 | `get-user-id` | LIVE-GUI-01 libreria della chiave; 02 senza arguments / argomenti in più; 03 21 tool |
-| `search-library` | LIVE-SL-01 query sul titolo → solo quella voce; 02 sort title asc sul prefisso della run; 03 5 sort × 2 direzioni; 04 limit 500 → min(100, totale); 05 dateAdded desc ordinato; 06 nessun risultato senza isError; 07 argomenti non validi; 08 override utente, gruppo senza id, gruppo inesistente; 09 parola solo nei figli → il documento, con `include_children` i figli |
+| `search-library` | LIVE-SL-01 query sul titolo → solo quella voce; 02 sort title asc sul prefisso della run; 03 5 sort × 2 direzioni; 04 limit 500 → min(100, totale); 05 dateAdded desc ordinato; 06 nessun risultato senza isError; 07 argomenti non validi; 08 override utente, gruppo senza id, gruppo inesistente; 09 parola solo nei figli → il documento, con `include_children` i figli; 10 filtro `tags`, pagine, tag simili; 11 `full_text` |
 | `get-collections` | LIVE-GC-01 collezione e sottocollezione con genitore; 02 include_trashed; 03 override e tipo sbagliato |
 | `get-collection-items` | LIVE-GCI-01 collezione con 3 voci note + inclusione delle fixture; 02 sottocollezione; 03 105 voci (paginazione >100); 04 allegato standalone escluso/incluso; 05 vuota; 06 inesistente / chiave mancante; 07 override |
 | `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota |

@@ -7,9 +7,11 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - **New `get_annotations` tool** (issue #83, suggested by @sjlian014): returns the annotations made in Zotero on an item's attachments, in reading order, each with its key, type, highlighted text, comment, color, page, date of the last change and its own tags. Pass the document (every PDF, EPUB and snapshot is read) or a single attachment: no annotation keys needed. `tags` keeps only the annotations with at least one of the given tags; at most 100 are returned per call (`limit`, up to 200), fewer when their text is long, then `truncated` and `next_start` tell how to continue. In group libraries each annotation also has its author. Read-only.
+- **New filters in `search_library`**: `tags` returns the items with at least one of the given tags (the item's own, not those of its notes or annotations; if none has them, `available_tags` lists similar ones); `full_text: true` also searches the text inside PDFs and other indexed files; `start` continues past the first 100 results.
 
 ### Changed
 
+- **`search_library` now returns an object**, `{ total_items, items }`, instead of a bare array, so that it can say how many items there are and, with `truncated` and `next_start`, how to get the next ones, like the other listing tools. A script that reads the array must read `items`.
 - **`search_library` returns documents by default**: child notes, attachments and annotations are no longer listed as separate results (mostly "Untitled"), where a few recent ones could fill the whole `limit`. A query that matches a child note or a PDF's title now returns the document it belongs to. PDFs and notes saved on their own are still listed. Pass the new `include_children: true` for the previous behavior; child results now carry their `parentItem`.
 
 ### Dependencies

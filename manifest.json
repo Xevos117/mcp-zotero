@@ -50,7 +50,7 @@
     },
     {
       "name": "search_library",
-      "description": "Search the library or list items sorted by a field."
+      "description": "Search the library by words, tags or full text, or list items sorted by a field."
     },
     {
       "name": "create_collection",

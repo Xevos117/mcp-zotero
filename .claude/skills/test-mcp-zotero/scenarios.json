@@ -4,7 +4,7 @@
     {
       "id": "T-search",
       "files": ["src/tools/search-library.ts"],
-      "scenario": "search_library without query, each sort with limit: 3, direction asc/desc; an empty query result is a message, not an error; no result has a parentItem unless include_children is true, which also lists the child attachments of the run"
+      "scenario": "search_library without query, each sort with limit: 3, direction asc/desc; tags with the run tag, limit 1 and then start = next_start; tags with an unknown tag gives available_tags; full_text with a word from the text of the run PDF; an empty query result is a message, not an error; no result has a parentItem unless include_children is true, which also lists the child attachments of the run"
     },
     {
       "id": "T-collections",

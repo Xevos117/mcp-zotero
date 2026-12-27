@@ -9,8 +9,8 @@ import {
   ZOTERO_ERROR_STATUSES,
   expectEmptyResult,
 } from "../helpers/mcp-harness.js";
-import { networkError, statusResponse } from "../helpers/fake-net.js";
-import { ZBASE, zList, zError, article, pdfAttachment } from "../helpers/zotero-fake.js";
+import { jsonResponse, networkError, statusResponse } from "../helpers/fake-net.js";
+import { ZBASE, zList, zLibraryQuery, zError, article, pdfAttachment } from "../helpers/zotero-fake.js";
 
 const ITEMS = `${ZBASE}/items/top`;
 const ALL_ITEMS = `${ZBASE}/items`;
@@ -30,7 +30,9 @@ describe("search_library (MCP)", () => {
     const out = await h.call("search_library", { query: "deep learning" });
 
     expect(out.isError).toBe(false);
-    expect(out.json).toEqual([
+    expect(Object.keys(out.json)).toEqual(["total_items", "items"]);
+    expect(out.json.total_items).toBe(2);
+    expect(out.json.items).toEqual([
       {
         title: "Article AAAA1111",
         authors: "Ada Lovelace",
@@ -53,7 +55,7 @@ describe("search_library (MCP)", () => {
   it("SL-17 include_children: GET /items, figli con parentItem; senza, solo /items/top", async () => {
     h.net.on("GET", ALL_ITEMS, zList([pdfAttachment("ATTQQQQR", "AAAARRRR"), article("AAAARRRR")]));
     const all = await h.call("search_library", { query: "x", limit: 7, include_children: true });
-    expect(all.json).toEqual([
+    expect(all.json.items).toEqual([
       expect.objectContaining({ key: "ATTQQQQR", itemType: "attachment", parentItem: "AAAARRRR" }),
       expect.not.objectContaining({ parentItem: expect.anything() }),
     ]);
@@ -61,7 +63,7 @@ describe("search_library (MCP)", () => {
     expect([params.get("q"), params.get("limit"), params.get("sort")]).toEqual(["x", "7", "dateAdded"]);
 
     h.net.on("GET", ITEMS, zList([article("AAAARRRR")]));
-    for (const args of [{}, { include_children: false }]) expect((await h.call("search_library", args)).json).toHaveLength(1);
+    for (const args of [{}, { include_children: false }]) expect((await h.call("search_library", args)).json.items).toHaveLength(1);
     expect(h.net.requests("GET", ITEMS)).toHaveLength(2);
     expectValidationError(await h.call("search_library", { include_children: "yes" }), "include_children");
   });
@@ -70,7 +72,7 @@ describe("search_library (MCP)", () => {
     h.net.on("GET", ITEMS, zList([article("AAAA1111")]));
     const out = await h.call("search_library", {});
     expect(out.isError).toBe(false);
-    expect(out.json).toHaveLength(1);
+    expect(out.json.items).toHaveLength(1);
     expect(h.net.calls[0].url.searchParams.has("q")).toBe(false);
   });
 
@@ -79,7 +81,7 @@ describe("search_library (MCP)", () => {
     const blank = await h.call("search_library", { query: "   " });
     await h.call("search_library", { query: "  transformers  " });
     expect(blank.isError).toBe(false);
-    expect(blank.json).toHaveLength(1); // elenca gli item, non un errore né una query
+    expect(blank.json.items).toHaveLength(1); // elenca gli item, non un errore né una query
     expect(h.net.calls[0].url.searchParams.has("q")).toBe(false);
     expect(h.net.calls[1].url.searchParams.get("q")).toBe("transformers");
   });
@@ -97,7 +99,7 @@ describe("search_library (MCP)", () => {
     expect(p.get("sort")).toBe("title");
     expect(p.get("direction")).toBe("asc");
     expect(p.get("limit")).toBe("5");
-    expect(out.json[0]).not.toHaveProperty("dateAdded");
+    expect(out.json.items[0]).not.toHaveProperty("dateAdded");
   });
 
   it("SL-06 nessun risultato con query: risultato vuoto con query e suggestion", async () => {
@@ -127,14 +129,14 @@ describe("search_library (MCP)", () => {
     const q = "Müller 机器学习 \"quoted\" & co";
     const out = await h.call("search_library", { query: q });
     expect(h.net.calls[0].url.searchParams.get("q")).toBe(q);
-    expect(out.json[0].title).toBe("Apprendimento profondo: 机器学习 & Müller–Ñandú 🚀");
-    expect(out.json[0].authors).toBe("Zoë Æsir-Øster");
+    expect(out.json.items[0].title).toBe("Apprendimento profondo: 机器学习 & Müller–Ñandú 🚀");
+    expect(out.json.items[0].authors).toBe("Zoë Æsir-Øster");
   });
 
   it("SL-09 item con metadati mancanti usa i fallback (Untitled, No authors listed, No date)", async () => {
     h.net.on("GET", ITEMS, zList([{ key: "MIN00001", itemType: "book" }]));
     const out = await h.call("search_library", {});
-    expect(out.json[0]).toMatchObject({
+    expect(out.json.items[0]).toMatchObject({
       title: "Untitled",
       authors: "No authors listed",
       date: "No date",
@@ -157,13 +159,67 @@ describe("search_library (MCP)", () => {
       ])
     );
     const out = await h.call("search_library", {});
-    expect(out.json[0].authors).toBe("Solo");
+    expect(out.json.items[0].authors).toBe("Solo");
   });
 
   it("SL-14 creator istituzionale (solo name) → nella stringa autori, non \"No authors listed\"", async () => {
     h.net.on("GET", ITEMS, zList([article("INST0001", { creators: [{ creatorType: "author", name: "Test Consortium" }] })]));
     const out = await h.call("search_library", {});
-    expect(out.json[0].authors).toBe("Test Consortium");
+    expect(out.json.items[0].authors).toBe("Test Consortium");
+  });
+
+  it("SL-18 paginazione: total_items, truncated e next_start fino all'ultima pagina; start oltre la fine → messaggio col totale", async () => {
+    const lib = Array.from({ length: 5 }, (_, i) => article(`PAGE000${i}`));
+    h.net.on("GET", ITEMS, zLibraryQuery(lib));
+    const keys: string[] = [];
+    let start: number | undefined = 0;
+    for (let i = 0; start !== undefined && i < 5; i++) {
+      const { json } = await h.call("search_library", { limit: 2, start });
+      expect(json.total_items).toBe(5);
+      keys.push(...json.items.map((x: { key: string }) => x.key));
+      expect(json.truncated).toBe(json.next_start === undefined ? undefined : true);
+      start = json.next_start;
+    }
+    expect(keys).toEqual(lib.map((x) => x.key));
+    expect(h.net.calls).toHaveLength(3);
+    const json = expectEmptyResult(await h.call("search_library", { start: 9 }), "No items from this start");
+    expect(json).toMatchObject({ start: 9, total_items: 5 });
+  });
+
+  it("SL-19 tags: almeno uno (||), trattino iniziale con escape solo all'inizio del valore; insieme a query", async () => {
+    h.net.on("GET", ITEMS, zList([article("AAAA1111")]));
+    await h.call("search_library", { tags: ["to read", " R&D "], query: "x" });
+    await h.call("search_library", { tags: ["-draft", "-old"] });
+    await h.call("search_library", { tags: ["a", "-old"] });
+    expect(h.net.calls.map((c) => c.url.searchParams.getAll("tag"))).toEqual([["to read || R&D"], ["\\-draft || -old"], ["a || -old"]]);
+    expect(h.net.calls[0].url.searchParams.get("q")).toBe("x");
+  });
+
+  it("SL-20 nessuna voce con i tag: available_tags con i simili, altrimenti i più usati; se la lettura dei tag fallisce il risultato resta", async () => {
+    const tagList = (...names: string[]) => jsonResponse(names.map((tag) => ({ tag, links: {}, meta: { type: 0, numItems: 1 } })));
+    h.net.on("GET", ITEMS, zList([]));
+    h.net.on("GET", `${ITEMS}/tags`, (req) => (req.url.searchParams.get("q") === "read" ? tagList("to read", "Read later") : req.url.searchParams.has("q") ? tagList() : tagList("biology")));
+    const near = expectEmptyResult(await h.call("search_library", { tags: ["read"] }), "No items found with these tags");
+    expect(near.available_tags).toEqual(["to read", "Read later"]);
+    expect(near.suggestion).toMatch(/include_children: true/);
+    const none = await h.call("search_library", { tags: ["zzz"], query: "deep" });
+    expect(none.json).toMatchObject({ query: "deep", available_tags: ["biology"], suggestion: expect.stringMatching(/both query and tags/) });
+    expect(h.net.requests("GET", `${ITEMS}/tags`).at(-1)!.url.searchParams.get("sort")).toBe("numItems");
+
+    h.net.on("GET", `${ITEMS}/tags`, zError(500));
+    const failed = expectEmptyResult(await h.call("search_library", { tags: ["read"] }), "No items found with these tags");
+    expect(failed).not.toHaveProperty("available_tags");
+  });
+
+  it("SL-21 full_text: qmode=everything con query; senza query → errore senza chiamare Zotero", async () => {
+    h.net.on("GET", ITEMS, zList([article("AAAA1111")]));
+    await h.call("search_library", { query: '"batch effect"', full_text: true });
+    await h.call("search_library", { query: "x" });
+    expect(h.net.calls.map((c) => c.url.searchParams.get("qmode"))).toEqual(["everything", null]);
+    const out = await h.call("search_library", { query: "  ", full_text: true });
+    expect(out.isError).toBe(true);
+    expect(out.json.error).toBe("full_text needs a query");
+    expect(h.net.calls).toHaveLength(2);
   });
 
   describe("validazione input", () => {
@@ -175,6 +231,12 @@ describe("search_library (MCP)", () => {
       ["limit", { limit: -3 }],
       ["limit", { limit: 2.5 }],
       ["query", { query: 42 }],
+      ["tags", { tags: [] }],
+      ["tags", { tags: "to read" }],
+      ["tags", { tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }],
+      ["full_text", { query: "x", full_text: "yes" }],
+      ["start", { start: -1 }],
+      ["start", { start: 50_001 }],
     ])("SL-11 rifiuta %s non valido senza chiamare Zotero", async (field, args) => {
       const out = await h.call("search_library", args);
       expectValidationError(out, field);
