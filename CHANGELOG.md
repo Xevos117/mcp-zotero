@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
 - **`search_library` now returns an object**, `{ total_items, items }`, instead of a bare array, so that it can say how many items there are and, with `truncated` and `next_start`, how to get the next ones, like the other listing tools. A script that reads the array must read `items`.
 - **`search_library` returns documents by default**: child notes, attachments and annotations are no longer listed as separate results (mostly "Untitled"), where a few recent ones could fill the whole `limit`. A query that matches a child note or a PDF's title now returns the document it belongs to. PDFs and notes saved on their own are still listed. Pass the new `include_children: true` for the previous behavior; child results now carry their `parentItem`.
 
+### Fixed
+
+- **`get_item_fulltext` and `find_and_attach_pdfs` find the PDF of an item with many notes or attachments**: only the first 25 were read, so a PDF after those was reported as missing, and `find_and_attach_pdfs` could attach a second copy.
+
 ### Dependencies
 
 - `dotenv` 18.0.9 → 18.0.10

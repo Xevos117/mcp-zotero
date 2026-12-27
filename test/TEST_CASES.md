@@ -134,6 +134,7 @@ test normali. Non restano `it.fails` nella suite.
 |---|---|---|
 | GIF-01 | item padre | item → children → /fulltext con API key; text/characters/pages |
 | GIF-02 | chiave di un allegato PDF | nessuna richiesta children |
+| GIF-24 | PDF dopo più di 100 note | trovato: i figli si leggono tutti (prima solo i primi 25) |
 | GIF-03/04/05 | max_characters 100 / 0 / default | troncato / nessun limite / 50000 |
 | GIF-06 | figli misti | primo PDF (ignora HTML e note) |
 | GIF-07 | unicode | characters = lunghezza della stringa JS |
@@ -416,6 +417,7 @@ Nota: le chiavi `item_keys` sono deduplicate (ordine di prima comparsa) prima di
 | FA-27 | URL senza .pdf con Content-Disposition | filename dall'header |
 | FA-28 | solo landing page dell'editore | landing_page_only, il motivo nomina l'editore |
 | FA-29 | stesso scenario della pipeline condivisa | campi per PDF identici a `attachOpenAccessPdf` chiamata direttamente |
+| FA-31 | PDF esistente dopo più di 25 note | skipped, nessun secondo PDF |
 | FA-30 | chiave malformata | errore di validazione, nessuna richiesta |
 
 ## find_duplicates (`find-duplicates.test.ts`)
@@ -920,7 +922,7 @@ gruppo `mzt-test…` quando è verificata (riga "pulizia avanzi gruppo"), perch�
 | `get-collections` | LIVE-GC-01 collezione e sottocollezione con genitore; 02 include_trashed; 03 override e tipo sbagliato |
 | `get-collection-items` | LIVE-GCI-01 collezione con 3 voci note + inclusione delle fixture; 02 sottocollezione; 03 105 voci (paginazione >100); 04 allegato standalone escluso/incluso; 05 vuota; 06 inesistente / chiave mancante; 07 override |
 | `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota; 06 include_tags |
-| `get-item-fulltext` | LIVE-GIF-01 PDF importato → testo; 02 max_characters; 03 chiave dell'allegato; 04 webpage; 05 URL senza allegati; 06 nessun PDF; 07 inesistente / max_characters non numerico; 08 solo un link a un PDF → guida al link (LIVE-STALE-3) |
+| `get-item-fulltext` | LIVE-GIF-01 PDF importato → testo; 02 max_characters; 03 chiave dell'allegato; 04 webpage; 05 URL senza allegati; 06 nessun PDF; 07 inesistente / max_characters non numerico; 09 PDF dopo 30 note; 08 solo un link a un PDF → guida al link (LIVE-STALE-3) |
 | `get-annotations` | LIVE-GA-01 dal documento: 3 annotazioni create via API fuori ordine → ordinate, con i propri tag; 02 dalla chiave del PDF; 03 voce senza allegati, chiave di un'annotazione, chiave inesistente; 04 filtro e paginazione; 05 autore in un gruppo; 06 file nel cestino; 07 i sei tipi creati nel lettore di Zotero desktop. `date_modified` sempre presente. Il documento ha anche un .docx e un .png |
 | `create-collection` | LIVE-CC-01 primo livello; 02 sottocollezione; 03 nome ripulito + override; 04 nome vuoto; 05 genitore inesistente leggibile |
 | `add-items` | LIVE-AI-01 8 tipi con collezione e tag, campi verificati via API; 02 55 voci in due POST; 03 tipo/campo/creatorType non validi, lista vuota; 04 collezione inesistente leggibile |

@@ -1074,7 +1074,7 @@ describe("get_item_fulltext", () => {
     // First call: parent item metadata
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => parentItem });
     // Second call: children
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [pdfChild] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [pdfChild], getTotalResults: () => 1 });
 
     vi.stubGlobal(
       "fetch",
@@ -1115,7 +1115,7 @@ describe("get_item_fulltext", () => {
 
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => parentItem });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [pdfChild] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [pdfChild], getTotalResults: () => 1 });
 
     vi.stubGlobal(
       "fetch",
@@ -1139,7 +1139,7 @@ describe("get_item_fulltext", () => {
 
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => ({ ...parentItem, url: undefined }) });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [noteChild] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [noteChild], getTotalResults: () => 1 });
 
     const result = await handleToolCall(
       "get_item_fulltext",
@@ -1161,7 +1161,7 @@ describe("get_item_fulltext", () => {
 
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => parentItem });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
 
     const result = await handleToolCall(
       "get_item_fulltext",
@@ -1185,7 +1185,7 @@ describe("get_item_fulltext", () => {
 
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => webpageItem });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
 
     const result = await handleToolCall(
       "get_item_fulltext",
@@ -1241,7 +1241,7 @@ describe("get_item_fulltext", () => {
 
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => parentItem });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [pdfChild] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [pdfChild], getTotalResults: () => 1 });
 
     const longText = "A".repeat(200);
     vi.stubGlobal(
