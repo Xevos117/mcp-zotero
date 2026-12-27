@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { live, startLive, LiveServer, createItems, title, web } from "./helpers/live.js";
+import { live, startLive, LiveServer, createItems, storedFile, title, web } from "./helpers/live.js";
 import { poll } from "./helpers/zotero-web.js";
 
 describe.skipIf(!live.enabled)("search_library (live)", () => {
@@ -115,7 +115,7 @@ describe.skipIf(!live.enabled)("search_library (live)", () => {
   it("LIVE-SL-11 full_text: la parola nel testo del PDF trova il documento, solo con full_text", async () => {
     const word = `mztft${live.runTag.replace(/[^a-z0-9]/gi, "")}`;
     const [doc] = await createItems([{ itemType: "book", title: title("full text") }]);
-    const [pdf] = await createItems([{ itemType: "attachment", parentItem: doc, linkMode: "imported_file", title: title("ft.pdf"), filename: "ft.pdf", contentType: "application/pdf" }]);
+    const [pdf] = await createItems([storedFile(doc, "ft.pdf")]);
     const put = await web().request("PUT", `items/${pdf}/fulltext`, { content: `alpha ${word} beta`, indexedPages: 1, totalPages: 1 });
     expect(put.status).toBe(204);
     const r = await poll(() => s.call("search_library", { query: word, full_text: true }), (x) => x.json?.items?.length > 0);

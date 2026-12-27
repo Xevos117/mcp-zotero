@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ZoteroApiInterface, ZoteroItemData } from "../types/zotero-types.js";
+import { ZoteroApiInterface, ZoteroTag } from "../types/zotero-types.js";
 import { formatJsonResult, formatEmptyResult, formatErrorResponse } from "../utils/error-formatter.js";
-import { formatCreators } from "../utils/item-formatter.js";
+import { formatCreators, formatTags } from "../utils/item-formatter.js";
 import { asArray } from "../utils/pagination.js";
 import { resolveLibrary, libraryArgsSchema } from "../utils/library-context.js";
 
@@ -34,6 +34,7 @@ Use the returned item keys with get_items_details, get_item_fulltext, get_annota
   inputSchema: {
     query: z
       .string()
+      .trim()
       .optional()
       .describe("Search query. If omitted, empty or only whitespace, items are not filtered by text."),
     full_text: z
@@ -101,10 +102,9 @@ export async function handleSearchLibrary(
   userId: string,
   args: Record<string, unknown>
 ) {
-  const { full_text, tags, sort, direction, limit, start, include_children, library_type, library_id, ...rest } =
+  const { full_text, tags, sort, direction, limit, start, include_children, query, library_type, library_id } =
     SearchSchema.parse(args);
   const { type: libraryType, id: libraryId } = resolveLibrary({ library_type, library_id }, userId);
-  const query = rest.query?.trim();
 
   if (full_text && !query) {
     return formatErrorResponse("full_text needs a query", {
@@ -129,29 +129,41 @@ export async function handleSearchLibrary(
   const items = asArray(response.getData());
   const total = response.getTotalResults() ?? start + items.length;
 
-  if (items.length === 0 && start > 0 && total > 0) {
-    return formatEmptyResult("No items from this start", {
-      start,
-      total_items: total,
-      suggestion: "start is past the last item: use the next_start of the previous response, or omit it.",
-    });
-  }
-  if (items.length === 0 && tags) {
-    const available = await availableTags(scope, tags);
-    return formatEmptyResult("No items found with these tags", {
-      ...(query && { query }),
-      tags,
-      ...(available && { available_tags: available }),
-      suggestion: `${query ? "Items must match both query and tags: try one of the two alone. " : ""}${available ? "available_tags lists the similar tags in this library, or its most used ones if none is similar: use one of those, or omit tags." : "Check the spelling, or omit tags."}${include_children ? "" : " Tags found only on notes or annotations need include_children: true."}`,
-    });
-  }
-  if (items.length === 0 && query) {
-    return formatEmptyResult("No results found", {
-      query,
-      suggestion: `Nothing in this library matches the query in title, creator or year${full_text ? ", nor in the text of indexed files" : ""}. ${full_text ? "Words from the file's text do not combine with an author or title word: search them alone. " : ""}Try fewer or different words (one author surname or a title keyword), ${full_text ? "" : "set full_text: true to search inside the files, "}or omit query to list recent items. For a group library pass library_type and library_id.`,
-    });
-  }
   if (items.length === 0) {
+    if (start > 0 && total > 0) {
+      return formatEmptyResult("No items from this start", {
+        start,
+        total_items: total,
+        suggestion: "start is past the last item: use the next_start of the previous response, or omit it.",
+      });
+    }
+    if (tags) {
+      const available = await availableTags(scope, tags);
+      return formatEmptyResult("No items found with these tags", {
+        ...(query && { query }),
+        tags,
+        ...(available && { available_tags: available }),
+        suggestion: [
+          query && "Items must match both query and tags: try one of the two alone.",
+          available
+            ? "available_tags lists the similar tags in this library, or its most used ones if none is similar: use one of those, or omit tags."
+            : "Check the spelling, or omit tags.",
+          !include_children && "Tags found only on notes or annotations need include_children: true.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      });
+    }
+    if (query) {
+      return formatEmptyResult("No results found", {
+        query,
+        suggestion:
+          (full_text
+            ? "Nothing in this library matches the query in title, creator or year, nor in the text of indexed files. Words from the file's text do not combine with an author or title word: search them alone. Try fewer or different words (one author surname or a title keyword), "
+            : "Nothing in this library matches the query in title, creator or year. Try fewer or different words (one author surname or a title keyword), set full_text: true to search inside the files, ") +
+          "or omit query to list recent items. For a group library pass library_type and library_id.",
+      });
+    }
     return formatEmptyResult("No items found", {
       suggestion: "This library has no items yet. Add some with add_items_by_doi (items with a DOI) or add_items.",
     });
@@ -160,7 +172,7 @@ export async function handleSearchLibrary(
   const next = start + items.length;
   return formatJsonResult({
     total_items: total,
-    items: items.map((item: ZoteroItemData) => ({
+    items: items.map((item) => ({
       title: item.title || "Untitled",
       authors: formatCreators(item.creators),
       date: item.date || "No date",
@@ -176,13 +188,11 @@ export async function handleSearchLibrary(
 /** Tags in use that contain one of the requested ones, else the most used. Only a hint: a failure leaves it out. */
 async function availableTags(scope: () => ZoteroApiInterface, tags: string[]): Promise<string[] | undefined> {
   const read = async (params: Record<string, unknown>) =>
-    asArray((await scope().tags().get({ limit: MAX_SUGGESTED_TAGS, ...params })).getData() as ZoteroItemData | ZoteroItemData[]).map(
-      (t) => (t as { tag?: string }).tag ?? ""
-    );
+    formatTags(asArray((await scope().tags().get({ limit: MAX_SUGGESTED_TAGS, ...params })).getData()) as ZoteroTag[]);
   try {
     let found = (await Promise.all(tags.slice(0, MAX_TAG_LOOKUPS).map((q) => read({ q })))).flat();
     if (found.length === 0) found = await read({ sort: "numItems", direction: "desc" });
-    return [...new Set(found)].filter(Boolean).slice(0, MAX_SUGGESTED_TAGS);
+    return [...new Set(found)].slice(0, MAX_SUGGESTED_TAGS);
   } catch {
     return undefined;
   }

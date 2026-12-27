@@ -8,6 +8,7 @@ import {
   carriesApiKey,
   ZOTERO_ERROR_STATUSES,
   expectEmptyResult,
+  expectErrorJson,
 } from "../helpers/mcp-harness.js";
 import { jsonResponse, networkError, statusResponse } from "../helpers/fake-net.js";
 import { ZBASE, zList, zLibraryQuery, zError, article, pdfAttachment } from "../helpers/zotero-fake.js";
@@ -221,8 +222,7 @@ describe("search_library (MCP)", () => {
     await h.call("search_library", { query: "x" });
     expect(h.net.calls.map((c) => c.url.searchParams.get("qmode"))).toEqual(["everything", null]);
     const out = await h.call("search_library", { query: "  ", full_text: true });
-    expect(out.isError).toBe(true);
-    expect(out.json.error).toBe("full_text needs a query");
+    expectErrorJson(out, "full_text needs a query");
     expect(h.net.calls).toHaveLength(2);
   });
 
