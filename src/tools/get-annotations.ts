@@ -5,6 +5,7 @@ import { formatJsonResult, formatEmptyResult, formatErrorResponse } from "../uti
 import { formatTags } from "../utils/item-formatter.js";
 import { asArray, fetchAllPages } from "../utils/pagination.js";
 import { isAnnotatable } from "../utils/attachments.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
 import { resolveLibrary, libraryArgsSchema } from "../utils/library-context.js";
 import { ITEM_KEY_HINT } from "../utils/error-hints.js";
 
@@ -12,6 +13,8 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
 /** Long highlights can make a page too big for the client (Claude Code cuts tool output at 25k tokens by default). */
 const MAX_PAGE_CHARS = 40_000;
+/** Files of one document read at the same time: few, because a request refused for rate limits fails the whole call. */
+const MAX_PARALLEL_FILES = 3;
 
 export const toolConfig = {
   name: "get_annotations",
@@ -71,8 +74,11 @@ const bySortIndex = byField("annotationSortIndex");
 /** How many annotations from the start of the list fit in one response (at least one). */
 function countThatFit(annotations: unknown[]): number {
   let chars = 0;
-  const over = annotations.findIndex((a) => (chars += JSON.stringify(a, null, 2).length) > MAX_PAGE_CHARS);
-  return over === -1 ? annotations.length : Math.max(over, 1);
+  for (let n = 0; n < annotations.length; n++) {
+    chars += JSON.stringify(annotations[n], null, 2).length;
+    if (chars > MAX_PAGE_CHARS) return Math.max(n, 1);
+  }
+  return annotations.length;
 }
 
 function formatAnnotation(item: ZoteroItemData, attachmentKey: string, createdBy?: string) {
@@ -105,7 +111,7 @@ export async function handleGetAnnotations(
     (
       await fetchAllPages(async (params) => {
         const response = await library().items(key).children().get(params);
-        const meta = response.getMeta?.() ?? [];
+        const meta = response.getMeta();
         asArray(response.getData()).forEach((child, i) => {
           const user = meta[i]?.createdByUser;
           const name = user?.name || user?.username;
@@ -150,11 +156,12 @@ export async function handleGetAnnotations(
   const candidates = item.itemType === "attachment" ? [item] : await children(item_key);
   const attachments = candidates.filter((c) => c.key && isAnnotatable(c)).sort(byField("dateAdded"));
 
-  const all: Array<ReturnType<typeof formatAnnotation>> = [];
-  for (const { key } of attachments) {
-    const found = (await children(key!)).filter((c) => c.itemType === "annotation").sort(bySortIndex);
-    all.push(...found.map((a) => formatAnnotation(a, key!, createdBy.get(a.key!))));
-  }
+  const files = await mapWithConcurrency(attachments, ({ key }) => children(key!), MAX_PARALLEL_FILES);
+  const all = files.flatMap((file, i) => {
+    if (file.status === "rejected") throw file.reason;
+    const found = file.value.filter((c) => c.itemType === "annotation").sort(bySortIndex);
+    return found.map((a) => formatAnnotation(a, attachments[i].key!, createdBy.get(a.key!)));
+  });
 
   if (all.length === 0) {
     return formatEmptyResult("No annotations found for this item", {

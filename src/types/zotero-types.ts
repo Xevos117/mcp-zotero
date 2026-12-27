@@ -92,7 +92,7 @@ export interface ZoteroResponse {
   getVersion(): number | null;
   getTotalResults(): number | null;
   /** Per-entity meta of a multi-object read, same order as getData(); createdByUser only in group libraries. */
-  getMeta?(): Array<{ createdByUser?: { name?: string; username?: string } } | null>;
+  getMeta(): Array<{ createdByUser?: { name?: string; username?: string } } | null>;
 }
 
 /** Failure entry of a multi-object write, keyed by request index in getErrors(). */

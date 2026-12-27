@@ -4,11 +4,12 @@ import {
   startHarness,
   expectValidationError,
   expectErrorJson,
+  expectEmptyResult,
   expectApiError,
   ZOTERO_ERROR_STATUSES,
 } from "../helpers/mcp-harness.js";
 import { jsonResponse } from "../helpers/fake-net.js";
-import { ZBASE, ZItem, zSingle, zList, zError, zLibraryQuery, article, pdfAttachment } from "../helpers/zotero-fake.js";
+import { ZBASE, ZItem, zoteroEntity, zSingle, zList, zError, zLibraryQuery, article, pdfAttachment } from "../helpers/zotero-fake.js";
 
 const PARENT = "PARQQQQR";
 const PDF = "ATTQQQQR";
@@ -84,8 +85,7 @@ describe("get_annotations (MCP)", () => {
     expect(keys(mid)).toEqual(many.slice(10, 15).map((m) => m.key));
     expect(mid.json.next_start).toBe(15);
     const past = await h.call("get_annotations", { item_key: PDF, start: 500 });
-    expect(past.isError).toBe(false);
-    expect(past.json).toMatchObject({ message: "No annotations from this start", start: 500, total_annotations: 130 });
+    expect(expectEmptyResult(past, "No annotations from this start")).toMatchObject({ start: 500, total_annotations: 130 });
   });
 
   it("GA-04 più allegati (PDF, EPUB): tutti letti; note e link web ignorati", async () => {
@@ -140,14 +140,13 @@ describe("get_annotations (MCP)", () => {
     expect(keys(await get({ tags: ["question"], start: 1 }))).toEqual(["ANNQQQQ5"]);
     expect(keys(await get({ tags: ["concept", "intuition"] }))).toEqual(["ANNQQQQ2", "ANNQQQQ5"]);
     const none = await h.call("get_annotations", { item_key: PDF, tags: ["questions"] });
-    expect(none.isError).toBe(false);
-    expect(none.json).toMatchObject({ message: "No annotations with these tags", available_tags: ["Question", "concept", "intuition", "question"] });
+    expect(expectEmptyResult(none, "No annotations with these tags")).toMatchObject({ available_tags: ["Question", "concept", "intuition", "question"] });
     expectValidationError(await h.call("get_annotations", { item_key: PDF, tags: [] }), "tags");
     expectValidationError(await h.call("get_annotations", { item_key: PDF, limit: 201 }), "limit");
   });
 
   it("GA-12 gruppo senza annotationAuthorName: autore da meta.createdByUser; data di modifica; ordine dello snapshot", async () => {
-    const withUser = (item: ZItem, createdByUser: Record<string, unknown>) => ({ key: item.key, version: 1, library: {}, links: {}, meta: { createdByUser }, data: item });
+    const withUser = (item: ZItem, createdByUser: Record<string, unknown>) => ({ ...zoteroEntity(item), meta: { createdByUser } });
     h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT, { contentType: "text/html" })));
     h.net.on("GET", children(PDF), jsonResponse([
       withUser(annotation("ANNQQQQ3", "0010000", { dateModified: "2026-12-20T10:00:00Z" }), { id: 1, username: "ada", name: "Ada L." }),
@@ -196,8 +195,7 @@ describe("get_annotations (MCP)", () => {
   it("GA-15 file nel cestino passato direttamente: vuoto con spiegazione, nessuna lettura dei figli", async () => {
     h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT, { deleted: 1 })));
     const out = await h.call("get_annotations", { item_key: PDF });
-    expect(out.isError).toBe(false);
-    expect(out.json.message).toBe("This item is in the Zotero trash");
+    expectEmptyResult(out, "This item is in the Zotero trash");
     expect(h.net.requests("GET", children(PDF))).toHaveLength(0);
   });
 
@@ -214,21 +212,18 @@ describe("get_annotations (MCP)", () => {
     h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
     h.net.on("GET", children(PDF), zList([]));
     const none = await h.call("get_annotations", { item_key: PDF });
-    expect(none.isError).toBe(false);
-    expect(none.json).toMatchObject({ message: "No annotations found for this item", suggestion: expect.stringMatching(/not synced yet/) });
+    expect(expectEmptyResult(none, "No annotations found for this item").suggestion).toMatch(/not synced yet/);
 
     h.net.on("GET", url(PARENT), zSingle(article(PARENT)));
     h.net.on("GET", children(PARENT), zList([]));
     const noFile = await h.call("get_annotations", { item_key: PARENT });
-    expect(noFile.isError).toBe(false);
-    expect(noFile.json.suggestion).toMatch(/no stored PDF, EPUB or web snapshot/);
+    expect(expectEmptyResult(noFile, "No annotations found for this item").suggestion).toMatch(/no stored PDF, EPUB or web snapshot/);
   });
 
   it("GA-07 chiave di un'annotazione o di una nota → errore con il genitore da usare", async () => {
     h.net.on("GET", url("ANNQQQQ2"), zSingle(annotation("ANNQQQQ2", "1")));
     const a = await h.call("get_annotations", { item_key: "ANNQQQQ2" });
-    expect(a.isError).toBe(true);
-    expect(a.json).toMatchObject({ error: expect.stringMatching(/single annotation/), parent_item: PDF });
+    expect(expectErrorJson(a, /single annotation/).parent_item).toBe(PDF);
 
     h.net.on("GET", url("NTEQQQQR"), zSingle({ key: "NTEQQQQR", itemType: "note", note: "x" }));
     const n = await h.call("get_annotations", { item_key: "NTEQQQQR" });

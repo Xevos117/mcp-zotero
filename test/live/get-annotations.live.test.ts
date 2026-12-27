@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
-import { live, startLive, LiveServer, createItems, title, trackItems, web, FAKE_KEY } from "./helpers/live.js";
+import { live, startLive, LiveServer, createItems, storedFile, title, trackItems, web, FAKE_KEY } from "./helpers/live.js";
 
 /** Annotazioni vere create via Web API su un PDF importato dalla run, fuori ordine e con tag propri. */
 describe.skipIf(!live.enabled)("get_annotations (live)", () => {
@@ -35,8 +35,8 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
     trackItems(attachment);
     // allegati non annotabili accanto al PDF: l'API risponde 400 a /children su questi
     await createItems([
-      { itemType: "attachment", parentItem: parent, linkMode: "imported_file", title: title("supplement.docx"), filename: "supplement.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
-      { itemType: "attachment", parentItem: parent, linkMode: "imported_file", title: title("figure.png"), filename: "figure.png", contentType: "image/png" },
+      storedFile(parent, "supplement.docx", { contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
+      storedFile(parent, "figure.png", { contentType: "image/png" }),
     ]);
     keys = await createItems([
       highlight(2, "third", { tags: [{ tag: "question" }], annotationComment: "why?" }),
@@ -91,7 +91,7 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
 
   it("LIVE-GA-06 file nel cestino: vuoto con spiegazione dalla sua chiave, ignorato dal documento", async () => {
     const [doc] = await createItems([{ itemType: "book", title: title("trashed file") }]);
-    const [pdf] = await createItems([{ itemType: "attachment", parentItem: doc, linkMode: "imported_file", title: title("t.pdf"), filename: "t.pdf", contentType: "application/pdf", deleted: 1 }]);
+    const [pdf] = await createItems([storedFile(doc, "t.pdf", { deleted: 1 })]);
     expect((await s.call("get_annotations", { item_key: pdf })).json.message).toBe("This item is in the Zotero trash");
     expect((await s.call("get_annotations", { item_key: doc })).json.message).toBe("No annotations found for this item");
   });
@@ -99,7 +99,7 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
   it("LIVE-GA-07 i sei tipi fatti nel lettore di Zotero 10.0.6 (oggetti salvati dal client): ordine, testo, commento e tag", async () => {
     const made: Array<Record<string, any>> = JSON.parse(readFileSync(new URL("./fixtures-reader-annotations.json", import.meta.url), "utf8"));
     const [doc] = await createItems([{ itemType: "book", title: title("reader annotations") }]);
-    const [pdf] = await createItems([{ itemType: "attachment", parentItem: doc, linkMode: "imported_file", title: title("r.pdf"), filename: "r.pdf", contentType: "application/pdf" }]);
+    const [pdf] = await createItems([storedFile(doc, "r.pdf")]);
     await createItems([...made].reverse().map((a) => ({ ...a, parentItem: pdf })));
     const r = await s.call("get_annotations", { item_key: doc });
     expect(r.json.annotations.map((a: { type: string }) => a.type)).toEqual(["text", "ink", "note", "underline", "image", "highlight"]);
@@ -112,7 +112,7 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
     const group = web().withLibrary(`groups/${live.groupId}`);
     const tags = [{ tag: live.runTag }];
     const [doc] = await group.create("items", [{ itemType: "book", title: title("group annotations"), tags }]);
-    const [pdf] = await group.create("items", [{ itemType: "attachment", parentItem: doc, linkMode: "imported_file", title: title("group.pdf"), filename: "group.pdf", contentType: "application/pdf", tags }]);
+    const [pdf] = await group.create("items", [storedFile(doc, "group.pdf", { tags })]);
     await group.create("items", [{ ...highlight(0, "shared"), parentItem: pdf, tags }]);
     const r = await s.call("get_annotations", { item_key: doc, library_type: "group", library_id: live.groupId! });
     expect(r.isError).toBe(false);
