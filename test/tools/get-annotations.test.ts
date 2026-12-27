@@ -83,7 +83,9 @@ describe("get_annotations (MCP)", () => {
     const mid = await h.call("get_annotations", { item_key: PDF, start: 10, limit: 5 });
     expect(keys(mid)).toEqual(many.slice(10, 15).map((m) => m.key));
     expect(mid.json.next_start).toBe(15);
-    expect((await h.call("get_annotations", { item_key: PDF, start: 500 })).json).toEqual({ item_key: PDF, total_annotations: 130, annotations: [] });
+    const past = await h.call("get_annotations", { item_key: PDF, start: 500 });
+    expect(past.isError).toBe(false);
+    expect(past.json).toMatchObject({ message: "No annotations from this start", start: 500, total_annotations: 130 });
   });
 
   it("GA-04 più allegati (PDF, EPUB): tutti letti; note e link web ignorati", async () => {
@@ -144,15 +146,59 @@ describe("get_annotations (MCP)", () => {
     expectValidationError(await h.call("get_annotations", { item_key: PDF, limit: 201 }), "limit");
   });
 
-  it("GA-12 gruppo senza annotationAuthorName: autore da meta.createdByUser; ordine numerico con zeri di lunghezza diversa", async () => {
+  it("GA-12 gruppo senza annotationAuthorName: autore da meta.createdByUser; data di modifica; ordine dello snapshot", async () => {
     const withUser = (item: ZItem, createdByUser: Record<string, unknown>) => ({ key: item.key, version: 1, library: {}, links: {}, meta: { createdByUser }, data: item });
     h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT, { contentType: "text/html" })));
     h.net.on("GET", children(PDF), jsonResponse([
-      withUser(annotation("ANNQQQQ3", "10000000"), { id: 1, username: "ada", name: "Ada L." }),
-      withUser(annotation("ANNQQQQ2", "9999999"), { id: 2, username: "alan", name: "" }),
+      withUser(annotation("ANNQQQQ3", "0010000", { dateModified: "2026-12-20T10:00:00Z" }), { id: 1, username: "ada", name: "Ada L." }),
+      withUser(annotation("ANNQQQQ2", "0009999", { dateModified: "2026-12-21T10:00:00Z" }), { id: 2, username: "alan", name: "" }),
     ], { headers: { "Total-Results": "2" } }));
     const { annotations } = (await h.call("get_annotations", { item_key: PDF })).json;
-    expect(annotations.map((a: { key: string; author: string }) => [a.key, a.author])).toEqual([["ANNQQQQ2", "alan"], ["ANNQQQQ3", "Ada L."]]);
+    expect(annotations.map((a: { key: string; author: string; date_modified: string }) => [a.key, a.author, a.date_modified])).toEqual([
+      ["ANNQQQQ2", "alan", "2026-12-21T10:00:00Z"],
+      ["ANNQQQQ3", "Ada L.", "2026-12-20T10:00:00Z"],
+    ]);
+  });
+
+  it("GA-13 evidenziazioni lunghe: la pagina si ferma prima di limit e next_start riprende senza salti né doppioni", async () => {
+    const long = Array.from({ length: 30 }, (_, i) => annotation(`K${i}`, String(i).padStart(5, "0"), { annotationText: "x".repeat(i === 25 ? 50_000 : 3_000) }));
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), zLibraryQuery(long));
+    const seen: string[] = [];
+    const sizes: number[] = [];
+    let start: number | undefined = 0;
+    while (start !== undefined && sizes.length < 20) {
+      const out = await h.call("get_annotations", { item_key: PDF, start });
+      expect(out.json.total_annotations).toBe(30);
+      seen.push(...out.json.annotations.map((a: { key: string }) => a.key));
+      sizes.push(out.json.annotations.length);
+      // una sola annotazione può superare il tetto, una pagina di più annotazioni no
+      if (out.json.annotations.length > 1) expect(out.text.length).toBeLessThan(45_000);
+      start = out.json.next_start;
+    }
+    expect(seen).toEqual(long.map((a) => a.key));
+    expect(sizes).toContain(1);
+    expect(sizes[0]).toBeGreaterThan(5);
+  });
+
+  it("GA-14 file in ordine di aggiunta, qualunque sia l'ordine della risposta", async () => {
+    h.net.on("GET", url(PARENT), zSingle(article(PARENT)));
+    h.net.on("GET", children(PARENT), zList([
+      pdfAttachment("NEWQQQQR", PARENT, { dateAdded: "2026-12-02T00:00:00Z" }),
+      pdfAttachment(PDF, PARENT, { dateAdded: "2026-12-01T00:00:00Z" }),
+    ]));
+    h.net.on("GET", children("NEWQQQQR"), zList([annotation("ANNQQQQ2", "00000")]));
+    h.net.on("GET", children(PDF), zList([annotation("ANNQQQQ3", "00009")]));
+    const out = await h.call("get_annotations", { item_key: PARENT });
+    expect(out.json.annotations.map((a: { attachment_key: string }) => a.attachment_key)).toEqual([PDF, "NEWQQQQR"]);
+  });
+
+  it("GA-15 file nel cestino passato direttamente: vuoto con spiegazione, nessuna lettura dei figli", async () => {
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT, { deleted: 1 })));
+    const out = await h.call("get_annotations", { item_key: PDF });
+    expect(out.isError).toBe(false);
+    expect(out.json.message).toBe("This item is in the Zotero trash");
+    expect(h.net.requests("GET", children(PDF))).toHaveLength(0);
   });
 
   it("GA-05 annotazione immagine in un gruppo: niente text, autore presente, tags sempre un array", async () => {

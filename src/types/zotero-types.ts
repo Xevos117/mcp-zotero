@@ -27,6 +27,7 @@ export interface ZoteroItemData {
   date?: string;
   dateAdded?: string;
   dateModified?: string;
+  deleted?: boolean | number;
   DOI?: string;
   url?: string;
   tags?: ZoteroTag[];

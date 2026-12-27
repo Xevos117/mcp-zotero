@@ -10,19 +10,22 @@ import { ITEM_KEY_HINT } from "../utils/error-hints.js";
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
+/** Long highlights can make a page too big for the client (Claude Code cuts tool output at 25k tokens by default). */
+const MAX_PAGE_CHARS = 40_000;
 
 export const toolConfig = {
   name: "get_annotations",
   description:
     `Get the annotations the user made in Zotero while reading a document: highlights, underlines, comments, sticky notes, image and ink areas. In Zotero each annotation is a separate item under the document's file (article → PDF → annotations), with its own key and its own tags, so get_items_details on the article does not return them: use this tool instead.
 
-Pass the document's key (all its PDF, EPUB and web snapshot files are read) or the key of one of those files. No annotation keys are needed. Annotations are grouped by file and, within a file, in reading order. Each one has:
+Pass the document's key (all its PDF, EPUB and web snapshot files are read) or the key of one of those files. No annotation keys are needed. Annotations are grouped by file (oldest file first) and, within a file, in reading order. Each one has:
 - key, attachment_key (the file it is on), type (highlight, underline, note, text, image, ink)
 - tags: the annotation's own tags, not the document's ([] if none)
+- date_modified: when it was last changed (UTC), to tell the new ones from those already read
 - text (the marked passage), comment (what the user wrote), color, page, author (group libraries): only when present
 
 Filter with tags to get only the annotations that have at least one of them. If none matches, the result lists the tags in use (available_tags).
-At most ${DEFAULT_LIMIT} annotations are returned per call (see limit). If the response has truncated: true, call again with start = next_start and the same tags. total_annotations counts all the matching ones.
+At most ${DEFAULT_LIMIT} annotations are returned per call (see limit), fewer when their text is long. If the response has truncated: true, call again with start = next_start and the same tags. total_annotations counts all the matching ones.
 
 Examples:
   - Everything marked in a paper: { "item_key": "ABCD2345" }
@@ -57,15 +60,19 @@ Read-only. Child notes are not annotations and are not returned. For the text of
 
 const GetAnnotationsSchema = z.object(toolConfig.inputSchema);
 
-/** annotationSortIndex holds numbers separated by "|" (page|offset|top in a PDF); their padding can vary. */
-function bySortIndex(a: ZoteroItemData, b: ZoteroItemData): number {
-  const x = (a.annotationSortIndex ?? "").split("|").map(Number);
-  const y = (b.annotationSortIndex ?? "").split("|").map(Number);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const diff = (x[i] || 0) - (y[i] || 0);
-    if (diff !== 0) return diff;
-  }
-  return 0;
+/** Plain string comparison on one field, then on the key: the same order on every call, which paging relies on. */
+const byField = (field: "annotationSortIndex" | "dateAdded") => (a: ZoteroItemData, b: ZoteroItemData): number => {
+  const [x, y] = [a, b].map((i) => `${i[field] ?? ""} ${i.key}`);
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+// Zero-padded numbers of fixed width within a file type (page|offset|top in a PDF), so strings sort in reading order
+const bySortIndex = byField("annotationSortIndex");
+
+/** How many annotations from the start of the list fit in one response (at least one). */
+function countThatFit(annotations: unknown[]): number {
+  let chars = 0;
+  const over = annotations.findIndex((a) => (chars += JSON.stringify(a, null, 2).length) > MAX_PAGE_CHARS);
+  return over === -1 ? annotations.length : Math.max(over, 1);
 }
 
 function formatAnnotation(item: ZoteroItemData, attachmentKey: string, createdBy?: string) {
@@ -80,6 +87,7 @@ function formatAnnotation(item: ZoteroItemData, attachmentKey: string, createdBy
     ...(item.annotationPageLabel && { page: item.annotationPageLabel }),
     ...(author && { author }),
     tags: formatTags(item.tags),
+    ...(item.dateModified && { date_modified: item.dateModified }),
   };
 }
 
@@ -117,6 +125,14 @@ export async function handleGetAnnotations(
     throw err;
   }
 
+  // Starting from the document Zotero already leaves out trashed files and annotations
+  if (item.deleted) {
+    return formatEmptyResult("This item is in the Zotero trash", {
+      item_key,
+      suggestion: "Its annotations are not listed. Restore the item in Zotero first, or pass the key of another file.",
+    });
+  }
+
   if (item.itemType === "annotation" || item.itemType === "note") {
     return formatErrorResponse(
       `This key is ${item.itemType === "note" ? "a note" : "a single annotation"}: annotations are listed per document.`,
@@ -132,7 +148,7 @@ export async function handleGetAnnotations(
 
   // Zotero answers 400 to /children on any other attachment, which would lose the annotations of the rest
   const candidates = item.itemType === "attachment" ? [item] : await children(item_key);
-  const attachments = candidates.filter((c) => c.key && isAnnotatable(c));
+  const attachments = candidates.filter((c) => c.key && isAnnotatable(c)).sort(byField("dateAdded"));
 
   const all: Array<ReturnType<typeof formatAnnotation>> = [];
   for (const { key } of attachments) {
@@ -161,12 +177,22 @@ export async function handleGetAnnotations(
     });
   }
 
-  const annotations = matching.slice(start, start + limit);
+  if (start >= matching.length) {
+    return formatEmptyResult("No annotations from this start", {
+      item_key,
+      start,
+      total_annotations: matching.length,
+      suggestion: "start is past the last annotation: use the next_start of the previous response, or omit it.",
+    });
+  }
+
+  const page = matching.slice(start, start + limit);
+  const annotations = page.slice(0, countThatFit(page));
   const next = start + annotations.length;
   return formatJsonResult({
     item_key,
     total_annotations: matching.length,
     annotations,
-    ...(annotations.length > 0 && next < matching.length ? { truncated: true, next_start: next } : {}),
+    ...(next < matching.length ? { truncated: true, next_start: next } : {}),
   });
 }

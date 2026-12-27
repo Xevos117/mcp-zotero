@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { readFileSync } from "node:fs";
 import { live, startLive, LiveServer, createItems, title, trackItems, web, FAKE_KEY } from "./helpers/live.js";
 
 /** Annotazioni vere create via Web API su un PDF importato dalla run, fuori ordine e con tag propri. */
@@ -56,6 +57,7 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
     expect(first).toMatchObject({ attachment_key: attachment, type: "highlight", text: "first", color: "#ffd400", page: "1" });
     expect([...first.tags].sort()).toEqual(["concept", live.runTag].sort());
     expect(second.tags).toEqual([live.runTag]);
+    expect(second.date_modified).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(third).toMatchObject({ text: "third", comment: "why?" });
     expect(third.tags).toContain("question");
     expect(r.text).not.toContain("mzt-doc-tag");
@@ -85,6 +87,25 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
     expect(page.json).toMatchObject({ total_annotations: 3, truncated: true, next_start: 2 });
     const rest = await s.call("get_annotations", { item_key: parent, limit: 2, start: 2 });
     expect(rest.json.annotations.map((a: { key: string }) => a.key)).toEqual([keys[0]]);
+  });
+
+  it("LIVE-GA-06 file nel cestino: vuoto con spiegazione dalla sua chiave, ignorato dal documento", async () => {
+    const [doc] = await createItems([{ itemType: "book", title: title("trashed file") }]);
+    const [pdf] = await createItems([{ itemType: "attachment", parentItem: doc, linkMode: "imported_file", title: title("t.pdf"), filename: "t.pdf", contentType: "application/pdf", deleted: 1 }]);
+    expect((await s.call("get_annotations", { item_key: pdf })).json.message).toBe("This item is in the Zotero trash");
+    expect((await s.call("get_annotations", { item_key: doc })).json.message).toBe("No annotations found for this item");
+  });
+
+  it("LIVE-GA-07 i sei tipi fatti nel lettore di Zotero 10.0.6 (oggetti salvati dal client): ordine, testo, commento e tag", async () => {
+    const made: Array<Record<string, any>> = JSON.parse(readFileSync(new URL("./fixtures-reader-annotations.json", import.meta.url), "utf8"));
+    const [doc] = await createItems([{ itemType: "book", title: title("reader annotations") }]);
+    const [pdf] = await createItems([{ itemType: "attachment", parentItem: doc, linkMode: "imported_file", title: title("r.pdf"), filename: "r.pdf", contentType: "application/pdf" }]);
+    await createItems([...made].reverse().map((a) => ({ ...a, parentItem: pdf })));
+    const r = await s.call("get_annotations", { item_key: doc });
+    expect(r.json.annotations.map((a: { type: string }) => a.type)).toEqual(["text", "ink", "note", "underline", "image", "highlight"]);
+    const last = r.json.annotations[5];
+    expect(last).toMatchObject({ text: made[5].annotationText, comment: "why?", page: "1" });
+    expect(last.tags).toContain("question");
   });
 
   it.skipIf(!live.groupId)("LIVE-GA-05 gruppo: l'annotazione ha l'autore anche senza annotationAuthorName", async () => {
