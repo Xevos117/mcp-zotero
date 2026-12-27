@@ -139,6 +139,7 @@ describe("get_annotations (MCP)", () => {
     expect(keys(q)).toEqual(["ANNQQQQ3"]);
     expect(keys(await get({ tags: ["question"], start: 1 }))).toEqual(["ANNQQQQ5"]);
     expect(keys(await get({ tags: ["concept", "intuition"] }))).toEqual(["ANNQQQQ2", "ANNQQQQ5"]);
+    expect(keys(await get({ tags: ["Cóncept"] }))).toEqual(["ANNQQQQ2"]);
     const none = await h.call("get_annotations", { item_key: PDF, tags: ["questions"] });
     expect(expectEmptyResult(none, "No annotations with these tags")).toMatchObject({ available_tags: ["Question", "concept", "intuition", "question"] });
     expectValidationError(await h.call("get_annotations", { item_key: PDF, tags: [] }), "tags");

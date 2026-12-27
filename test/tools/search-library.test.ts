@@ -209,6 +209,10 @@ describe("search_library (MCP)", () => {
     h.net.on("GET", `${ITEMS}/tags`, zError(500));
     const failed = expectEmptyResult(await h.call("search_library", { tags: ["read"] }), "No items found with these tags");
     expect(failed).not.toHaveProperty("available_tags");
+    expect(failed.suggestion).not.toMatch(/available_tags/);
+    h.net.calls.length = 0;
+    await h.call("search_library", { tags: ["a", "b", "c", "d", "e"] });
+    expect(h.net.requests("GET", `${ITEMS}/tags`)).toHaveLength(3);
   });
 
   it("SL-21 full_text: qmode=everything con query; senza query → errore senza chiamare Zotero", async () => {
@@ -233,6 +237,7 @@ describe("search_library (MCP)", () => {
       ["query", { query: 42 }],
       ["tags", { tags: [] }],
       ["tags", { tags: "to read" }],
+      ["tags", { tags: ["a || b"] }],
       ["tags", { tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }],
       ["full_text", { query: "x", full_text: "yes" }],
       ["start", { start: -1 }],

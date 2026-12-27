@@ -41,7 +41,7 @@ Read-only. Child notes are not annotations and are not returned. For the text of
       .array(z.string().trim().min(1))
       .min(1)
       .optional()
-      .describe("Return only annotations with at least one of these tags (whole tag, case-insensitive). Omit for all annotations."),
+      .describe("Return only annotations with at least one of these tags (whole tag, ignoring case and accents). Omit for all annotations."),
     limit: z
       .number()
       .int()
@@ -70,6 +70,9 @@ const byField = (field: "annotationSortIndex" | "dateAdded") => (a: ZoteroItemDa
 };
 // Zero-padded numbers of fixed width within a file type (page|offset|top in a PDF), so strings sort in reading order
 const bySortIndex = byField("annotationSortIndex");
+
+/** Compares tags as Zotero's own tag search does (search_library): ignoring case and accents. */
+const foldTag = (tag: string) => tag.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** How many annotations from the start of the list fit in one response (at least one). */
 function countThatFit(annotations: unknown[]): number {
@@ -173,8 +176,8 @@ export async function handleGetAnnotations(
     });
   }
 
-  const wanted = tags && new Set(tags.map((t) => t.toLowerCase()));
-  const matching = wanted ? all.filter((a) => a.tags.some((t) => wanted.has(t.toLowerCase()))) : all;
+  const wanted = tags && new Set(tags.map(foldTag));
+  const matching = wanted ? all.filter((a) => a.tags.some((t) => wanted.has(foldTag(t)))) : all;
   if (matching.length === 0) {
     return formatEmptyResult("No annotations with these tags", {
       item_key,

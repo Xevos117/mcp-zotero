@@ -10,6 +10,8 @@ const MAX_LIMIT = 100;
 const MAX_START = 50_000;
 /** Tags listed in available_tags when nothing carries the requested ones. */
 const MAX_SUGGESTED_TAGS = 30;
+/** Requested tags looked up for similar ones: one request each. */
+const MAX_TAG_LOOKUPS = 3;
 
 export const toolConfig = {
   name: "search_library",
@@ -17,7 +19,7 @@ export const toolConfig = {
 
 Returns top-level items: documents, plus any PDF or note saved on its own. Their child notes, attachments and annotations are left out, unless include_children is true. The filters combine: an item must match all those given. Without filters it lists the most recent items.
 - query: every word must match a title, a creator's name or the year. For two co-authors search one of them. A document also matches through its child notes and attachments (e.g. a PDF's title), so its own title may not contain the query. Abstracts and tags are not searched.
-- full_text: query also searches the text inside PDFs and other indexed files (still not abstracts or annotations). Put a phrase in double quotes.
+- full_text: query also searches the text inside PDFs and other indexed files (still not abstracts or annotations). All the words must be in the file's text, or all in the title, creators and year: an author plus a topic finds nothing, so search the topic and pick the author from the results. Put a phrase in double quotes.
 - tags: items with at least one of these tags. Only the item's own tags count, not those of its notes or annotations.
 
 The result is { total_items, items }. If it has truncated: true, call again with start = next_start and the same arguments. If no item has the tags, available_tags lists similar ones in the library.
@@ -40,11 +42,17 @@ Use the returned item keys with get_items_details, get_item_fulltext, get_annota
       .default(false)
       .describe("Search query also in the text of indexed files (default: false). Needs query."),
     tags: z
-      .array(z.string().trim().min(1))
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .refine((t) => !t.includes(" || "), 'Zotero cannot search a tag containing " || ": pass each tag as a separate array element')
+      )
       .min(1)
       .max(10)
       .optional()
-      .describe("Only items with at least one of these tags, 1-10 (whole tag, case-insensitive)."),
+      .describe("Only items with at least one of these tags, 1-10 (whole tag, ignoring case and accents)."),
     sort: z
       .enum(["dateAdded", "dateModified", "title", "creator", "date"])
       .optional()
@@ -129,17 +137,18 @@ export async function handleSearchLibrary(
     });
   }
   if (items.length === 0 && tags) {
+    const available = await availableTags(scope, tags);
     return formatEmptyResult("No items found with these tags", {
       ...(query && { query }),
       tags,
-      ...(await availableTags(scope, tags)),
-      suggestion: `${query ? "Items must match both query and tags: try one of the two alone. " : ""}available_tags lists the similar tags in this library, or its most used ones if none is similar: use one of those, or omit tags.${include_children ? "" : " Tags found only on notes or annotations need include_children: true."}`,
+      ...(available && { available_tags: available }),
+      suggestion: `${query ? "Items must match both query and tags: try one of the two alone. " : ""}${available ? "available_tags lists the similar tags in this library, or its most used ones if none is similar: use one of those, or omit tags." : "Check the spelling, or omit tags."}${include_children ? "" : " Tags found only on notes or annotations need include_children: true."}`,
     });
   }
   if (items.length === 0 && query) {
     return formatEmptyResult("No results found", {
       query,
-      suggestion: `Nothing in this library matches the query in title, creator or year${full_text ? ", nor in the text of indexed files" : ""}. Try fewer or different words (one author surname or a title keyword), ${full_text ? "" : "set full_text: true to search inside the files, "}or omit query to list recent items. For a group library pass library_type and library_id.`,
+      suggestion: `Nothing in this library matches the query in title, creator or year${full_text ? ", nor in the text of indexed files" : ""}. ${full_text ? "Words from the file's text do not combine with an author or title word: search them alone. " : ""}Try fewer or different words (one author surname or a title keyword), ${full_text ? "" : "set full_text: true to search inside the files, "}or omit query to list recent items. For a group library pass library_type and library_id.`,
     });
   }
   if (items.length === 0) {
@@ -165,16 +174,16 @@ export async function handleSearchLibrary(
 }
 
 /** Tags in use that contain one of the requested ones, else the most used. Only a hint: a failure leaves it out. */
-async function availableTags(scope: () => ZoteroApiInterface, tags: string[]): Promise<{ available_tags?: string[] }> {
+async function availableTags(scope: () => ZoteroApiInterface, tags: string[]): Promise<string[] | undefined> {
   const read = async (params: Record<string, unknown>) =>
     asArray((await scope().tags().get({ limit: MAX_SUGGESTED_TAGS, ...params })).getData() as ZoteroItemData | ZoteroItemData[]).map(
       (t) => (t as { tag?: string }).tag ?? ""
     );
   try {
-    let found = (await Promise.all(tags.map((q) => read({ q })))).flat();
+    let found = (await Promise.all(tags.slice(0, MAX_TAG_LOOKUPS).map((q) => read({ q })))).flat();
     if (found.length === 0) found = await read({ sort: "numItems", direction: "desc" });
-    return { available_tags: [...new Set(found)].filter(Boolean).slice(0, MAX_SUGGESTED_TAGS) };
+    return [...new Set(found)].filter(Boolean).slice(0, MAX_SUGGESTED_TAGS);
   } catch {
-    return {};
+    return undefined;
   }
 }

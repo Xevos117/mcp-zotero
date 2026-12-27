@@ -81,7 +81,7 @@ test normali. Non restano `it.fails` nella suite.
 | SL-17 | `include_children` true / false / non booleano | GET /items con i figli e il loro `parentItem` / GET /items/top / isError di validazione |
 | SL-18 | 5 voci, `limit: 2` / `start` oltre la fine | `total_items` sempre 5, `truncated` e `next_start` fino all'ultima pagina, nessun doppione / "No items from this start" col totale |
 | SL-19 | `tags` con spazi, `&`, trattino iniziale | un solo parametro `tag`, valori in OR; escape del trattino solo all'inizio del valore |
-| SL-20 | `tags` senza risultati | `available_tags`: i simili, altrimenti i più usati; se la lettura dei tag fallisce, risultato vuoto senza `available_tags` |
+| SL-20 | `tags` senza risultati | `available_tags`: i simili, altrimenti i più usati; al massimo 3 letture; se falliscono, risultato vuoto senza `available_tags` |
 | SL-21 | `full_text` con e senza `query` | `qmode=everything` / isError, nessuna chiamata HTTP |
 
 ## get_collections (`get-collections.test.ts`)
@@ -162,7 +162,7 @@ test normali. Non restano `it.fails` nella suite.
 | GA-07 | chiave di un'annotazione o di una nota | isError con `parent_item`, se c'è |
 | GA-08/09 | 404 / altri errori Zotero | "Item not found" / errore strutturato |
 | GA-10 | item_key mancante / libreria di gruppo | isError di validazione / path `/groups/<id>` |
-| GA-11 | filtro `tags` | almeno uno, maiuscole ignorate, prima della paginazione; nessuna corrispondenza → `available_tags`; `[]` e limit 201 rifiutati |
+| GA-11 | filtro `tags` | almeno uno, maiuscole e accenti ignorati, prima della paginazione; nessuna corrispondenza → `available_tags`; `[]` e limit 201 rifiutati |
 | GA-12 | gruppo senza annotationAuthorName | `author` da `meta.createdByUser`; `date_modified`; ordine di lettura di uno snapshot |
 | GA-13 | evidenziazioni lunghe | la pagina si ferma a circa 40.000 caratteri (almeno una annotazione), `next_start` riprende senza salti né doppioni |
 | GA-14 | due file, risposta dal più recente | annotazioni del file aggiunto prima per prime |
