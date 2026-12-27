@@ -249,4 +249,22 @@ describe("get_annotations (MCP)", () => {
     const out = await h.call("get_annotations", { item_key: PDF, library_type: "group", library_id: "777" });
     expect(out.json.total_annotations).toBe(1);
   });
+
+  it("GA-16 filtro per data di modifica: paginazione e risultato vuoto", async () => {
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), zList([
+      annotation("ANNQQQQ2", "1", { dateModified: "2026-12-20T10:00:00Z" }),
+      annotation("ANNQQQQ3", "2", { dateModified: "2026-12-21T18:32:14Z" }),
+      annotation("ANNQQQQ4", "3", { dateModified: "2026-12-22T04:13:21Z" }),
+    ]));
+    const get = async (args: Record<string, unknown>) => (await h.call("get_annotations", { item_key: PDF, ...args })).json;
+    const keys = (j: { annotations: Array<{ key: string }> }) => j.annotations.map((a) => a.key);
+    const q = await get({ modified_since: "2026-12-20T10:00:00Z", limit: 1 });
+    expect(q).toMatchObject({ total_annotations: 3, truncated: true, next_start: 1 });
+    expect(keys(q)).toEqual(["ANNQQQQ2"]);
+    expect(keys(await get({ modified_since: "2026-12-20T12:00:00Z" }))).toEqual(["ANNQQQQ3", "ANNQQQQ4"]);
+    expect(keys(await get({ modified_since: "2026-12-21T20:00:00Z" }))).toEqual(["ANNQQQQ4"]);
+    const none = await h.call("get_annotations", { item_key: PDF, modified_since: "2027-01-01T10:00:00Z" });
+    expect(expectEmptyResult(none, "No annotations modified since this date")).toMatchObject({ item_key: PDF, modified_since: "2027-01-01T10:00:00Z" });
+  });
 });

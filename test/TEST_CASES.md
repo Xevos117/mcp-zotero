@@ -162,6 +162,7 @@ test normali. Non restano `it.fails` nella suite.
 | GA-13 | evidenziazioni lunghe | la pagina si ferma a circa 40.000 caratteri (almeno una annotazione), `next_start` riprende senza salti né doppioni |
 | GA-14 | due file, risposta dal più recente | annotazioni del file aggiunto prima per prime |
 | GA-15 | file nel cestino | vuoto con spiegazione, figli non letti |
+| GA-16 | filtro `modified_since` + paginazione | solo le annotazioni con dateModified >= timestamp (inclusivo); limit e start paginano sul filtro; nessuna corrispondenza → vuoto con eco di `modified_since` |
 
 ## get_user_id (`get-user-id.test.ts`)
 | ID | Scenario | Atteso |
