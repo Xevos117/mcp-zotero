@@ -144,6 +144,19 @@ test normali. Non restano `it.fails` nella suite.
 | GIF-22 | chiave di un allegato linked_url | errore con "linked URL" e url, nessuna GET fulltext |
 | GIF-23 | fulltext 200 con HTML, corpo vuoto o JSON non oggetto | isError "Zotero fulltext API: response is not a JSON object (HTTP 200, text/html)", mai l'errore grezzo di JSON.parse |
 
+## get_annotations (`get-annotations.test.ts`)
+| ID | Scenario | Atteso |
+|---|---|---|
+| GA-01 | item padre con un PDF annotato | annotazioni in ordine di lettura con i propri tag, mai quelli del documento |
+| GA-02 | chiave dell'allegato | solo le sue annotazioni, 2 richieste |
+| GA-03 | 130 annotazioni | lette tutte le pagine |
+| GA-04 | PDF + EPUB + nota + link web | letti PDF ed EPUB; nota ignorata, nessuna richiesta per il link |
+| GA-05 | annotazione immagine, autore (gruppi), senza tag | niente `text`, `author` presente, `tags: []` |
+| GA-06 | nessuna annotazione / nessun file | risultato vuoto con suggerimento, senza isError |
+| GA-07 | chiave di un'annotazione o di una nota | isError con `parent_item`, se c'è |
+| GA-08/09 | 404 / altri errori Zotero | "Item not found" / errore strutturato |
+| GA-10 | item_key mancante / libreria di gruppo | isError di validazione / path `/groups/<id>` |
+
 ## get_user_id (`get-user-id.test.ts`)
 | ID | Scenario | Atteso |
 |---|---|---|
@@ -730,9 +743,10 @@ poi gli stessi scenari utente e gruppo di `npm run smoke`; inoltre: nessuna vari
 ## E2E (`test/e2e/stdio-server.e2e.test.ts`)
 | ID | Scenario | Atteso |
 |---|---|---|
-| E2E-01/02 | initialize, tools/list | serverInfo "zotero", istruzioni (UNPAYWALL_EMAIL, regola UNSAFE_OPERATIONS, hint negli errori), 20 tool con schema object |
+| E2E-01/02 | initialize, tools/list | serverInfo "zotero", istruzioni (UNPAYWALL_EMAIL, regola UNSAFE_OPERATIONS, hint negli errori), 21 tool con schema object |
 | E2E-03 | argomenti non validi su ogni tool con campi obbligatori | isError con il campo, nessuna chiamata HTTP |
 | E2E-04..18 | una tools/call per ciascuno dei tool di lettura/scrittura, create_cited_document compreso (deletes con UNSAFE_OPERATIONS=all); E2E-17 delete_items nel cestino di default (POST `deleted:1`, `mode: "trash"`) poi `permanent: true` (DELETE, `mode: "permanent"`) | risultato atteso, richieste corrette alla FakeNet |
+| E2E-09b | get_annotations dal documento | annotazione con testo e tag |
 | E2E-15b/15c/15d | find_duplicates: scan (gruppo per DOI e per titolo via `/items/top`) / modo dois / collezione inesistente | gruppi attesi con `scanned`/`truncated`; per DOI le voci già presenti (forma URL normalizzata); 404 → `status: "not_found"` con hint |
 | E2E-24/25 | update_item: version corretta → PATCH con If-Unmodified-Since-Version; version errata → version_conflict senza PATCH | nuova versione / `code: version_conflict` |
 | E2E-26 | create_note | POST `itemType: note` sotto il parent, HTML `<p>…</p>` |
@@ -889,12 +903,13 @@ gruppo `mzt-test…` quando è verificata (riga "pulizia avanzi gruppo"), perch�
 
 | File | Casi |
 |---|---|
-| `get-user-id` | LIVE-GUI-01 libreria della chiave; 02 senza arguments / argomenti in più; 03 20 tool |
+| `get-user-id` | LIVE-GUI-01 libreria della chiave; 02 senza arguments / argomenti in più; 03 21 tool |
 | `search-library` | LIVE-SL-01 query sul titolo → solo quella voce; 02 sort title asc sul prefisso della run; 03 5 sort × 2 direzioni; 04 limit 500 → min(100, totale); 05 dateAdded desc ordinato; 06 nessun risultato senza isError; 07 argomenti non validi; 08 override utente, gruppo senza id, gruppo inesistente |
 | `get-collections` | LIVE-GC-01 collezione e sottocollezione con genitore; 02 include_trashed; 03 override e tipo sbagliato |
 | `get-collection-items` | LIVE-GCI-01 collezione con 3 voci note + inclusione delle fixture; 02 sottocollezione; 03 105 voci (paginazione >100); 04 allegato standalone escluso/incluso; 05 vuota; 06 inesistente / chiave mancante; 07 override |
 | `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota |
 | `get-item-fulltext` | LIVE-GIF-01 PDF importato → testo; 02 max_characters; 03 chiave dell'allegato; 04 webpage; 05 URL senza allegati; 06 nessun PDF; 07 inesistente / max_characters non numerico; 08 solo un link a un PDF → guida al link (LIVE-STALE-3) |
+| `get-annotations` | LIVE-GA-01 dal documento: 3 annotazioni create via API fuori ordine → ordinate, con i propri tag; 02 dalla chiave del PDF; 03 voce senza allegati, chiave di un'annotazione, chiave inesistente |
 | `create-collection` | LIVE-CC-01 primo livello; 02 sottocollezione; 03 nome ripulito + override; 04 nome vuoto; 05 genitore inesistente leggibile |
 | `add-items` | LIVE-AI-01 8 tipi con collezione e tag, campi verificati via API; 02 55 voci in due POST; 03 tipo/campo/creatorType non validi, lista vuota; 04 collezione inesistente leggibile |
 | `add-items-by-doi` (soft) | LIVE-AID-01 metadati Crossref, nessun allegato; 02 DOI inesistente; 03 parziale; 04 forma URL `https://doi.org/…` risolta da doi.org, campo DOI senza prefisso; 05 DOI OA → PDF allegato; 06 lista vuota |

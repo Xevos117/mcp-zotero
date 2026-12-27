@@ -13,6 +13,7 @@ const EXPECTED: Record<string, { required: string[]; properties: string[] }> = {
   get_collection_items: { required: ["collectionKey"], properties: ["collectionKey", "excludeAttachments"] },
   get_items_details: { required: ["item_keys"], properties: ["item_keys", "include_abstract"] },
   get_item_fulltext: { required: ["item_key"], properties: ["item_key", "max_characters"] },
+  get_annotations: { required: ["item_key"], properties: ["item_key"] },
   get_user_id: { required: [], properties: [] },
   add_items: { required: ["items"], properties: ["items", "collection_key", "tags"] },
   update_item: { required: ["item_key", "version", "fields"], properties: ["item_key", "version", "fields", "creators"] },

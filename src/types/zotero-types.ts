@@ -46,6 +46,13 @@ export interface ZoteroItemData {
   parentItem?: string;
   websiteTitle?: string;
   accessDate?: string;
+  annotationType?: string;
+  annotationText?: string;
+  annotationComment?: string;
+  annotationColor?: string;
+  annotationPageLabel?: string;
+  annotationSortIndex?: string;
+  annotationAuthorName?: string;
 }
 
 export interface ZoteroItem {
