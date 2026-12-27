@@ -61,6 +61,23 @@ describe("get_items_details (MCP)", () => {
     expect(inc.json.AAAARRRR.abstractNote).toBe("Abstract text");
   });
 
+  it("GID-18 include_tags: tag del documento come nomi, [] se non ne ha; esclusi di default", async () => {
+    h.net.on("GET", ITEMS, zLibraryQuery([
+      article("AAAARRRR", { tags: [{ tag: "tesi" }, { tag: "Machine Learning", type: 1 }] }),
+      article("BBBB2222", { tags: [] }),
+    ]));
+    const item_keys = ["AAAARRRR", "BBBB2222"];
+    const def = await h.call("get_items_details", { item_keys });
+    expect(def.json.AAAARRRR).not.toHaveProperty("tags");
+    const inc = await h.call("get_items_details", { item_keys, include_tags: true });
+    expect(inc.json.AAAARRRR.tags).toEqual(["tesi", "Machine Learning"]);
+    expect(inc.json.BBBB2222.tags).toEqual([]);
+    expect(inc.json.AAAARRRR).not.toHaveProperty("abstractNote");
+    // unica differenza: il campo tags
+    expect({ ...inc.json.AAAARRRR, tags: undefined }).toEqual({ ...def.json.AAAARRRR, tags: undefined });
+    expectValidationError(await h.call("get_items_details", { item_keys, include_tags: "yes" }), "include_tags");
+  });
+
   it("GID-03 campi strutturali e valori vuoti/false/null esclusi", async () => {
     h.net.on(
       "GET",

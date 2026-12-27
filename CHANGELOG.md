@@ -9,6 +9,8 @@ All notable changes to this project will be documented in this file.
 - **New `get_annotations` tool** (issue #83, suggested by @sjlian014): returns the annotations made in Zotero on an item's attachments, in reading order, each with its key, type, highlighted text, comment, color, page, date of the last change and its own tags. Pass the document (every PDF, EPUB and snapshot is read) or a single attachment: no annotation keys needed. `tags` keeps only the annotations with at least one of the given tags; at most 100 are returned per call (`limit`, up to 200), fewer when their text is long, then `truncated` and `next_start` tell how to continue. In group libraries each annotation also has its author. Read-only.
 - **New filters in `search_library`**: `tags` returns the items with at least one of the given tags (the item's own, not those of its notes or annotations; if none has them, `available_tags` lists similar ones); `full_text: true` also searches the text inside PDFs and other indexed files; `start` continues past the first 100 results.
 
+- **`include_tags` in `get_items_details`**: adds the tags of each document, as an array of names (off by default, like `include_abstract`). Until now they could only be read through `get_collection_items`, so never for a document outside every collection. It is meant for the document's own tags: annotations and their tags come from `get_annotations`.
+
 ### Changed
 
 - **`search_library` now returns an object**, `{ total_items, items }`, instead of a bare array, so that it can say how many items there are and, with `truncated` and `next_start`, how to get the next ones, like the other listing tools. A script that reads the array must read `items`.

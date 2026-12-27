@@ -116,6 +116,7 @@ test normali. Non restano `it.fails` nella suite.
 |---|---|---|
 | GID-01 | 2 chiavi | una sola GET `itemKey=A,B`; mappa chiave → campi specifici del tipo |
 | GID-02 | abstract | escluso di default, incluso con include_abstract |
+| GID-18 | `include_tags` | tag del documento come nomi, `[]` se assenti; esclusi di default, nessun altro campo cambia; non booleano → isError |
 | GID-03 | campi strutturali/vuoti | omessi |
 | GID-04/05 | `[]` / nessun item | **errore di validazione dello schema** (`-32602`, `min 1`, come delete_items/add_items; nessuna chiamata HTTP) / risultato vuoto con le chiavi richieste e suggestion |
 | GID-06 | chiavi in parte inesistenti (anche ripetute) | voci trovate più `not_found` con le mancanti (senza doppioni), senza isError |
@@ -918,7 +919,7 @@ gruppo `mzt-test…` quando è verificata (riga "pulizia avanzi gruppo"), perch�
 | `search-library` | LIVE-SL-01 query sul titolo → solo quella voce; 02 sort title asc sul prefisso della run; 03 5 sort × 2 direzioni; 04 limit 500 → min(100, totale); 05 dateAdded desc ordinato; 06 nessun risultato senza isError; 07 argomenti non validi; 08 override utente, gruppo senza id, gruppo inesistente; 09 parola solo nei figli → il documento, con `include_children` i figli; 10 filtro `tags`, pagine, tag simili; 11 `full_text` |
 | `get-collections` | LIVE-GC-01 collezione e sottocollezione con genitore; 02 include_trashed; 03 override e tipo sbagliato |
 | `get-collection-items` | LIVE-GCI-01 collezione con 3 voci note + inclusione delle fixture; 02 sottocollezione; 03 105 voci (paginazione >100); 04 allegato standalone escluso/incluso; 05 vuota; 06 inesistente / chiave mancante; 07 override |
-| `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota |
+| `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota; 06 include_tags |
 | `get-item-fulltext` | LIVE-GIF-01 PDF importato → testo; 02 max_characters; 03 chiave dell'allegato; 04 webpage; 05 URL senza allegati; 06 nessun PDF; 07 inesistente / max_characters non numerico; 08 solo un link a un PDF → guida al link (LIVE-STALE-3) |
 | `get-annotations` | LIVE-GA-01 dal documento: 3 annotazioni create via API fuori ordine → ordinate, con i propri tag; 02 dalla chiave del PDF; 03 voce senza allegati, chiave di un'annotazione, chiave inesistente; 04 filtro e paginazione; 05 autore in un gruppo; 06 file nel cestino; 07 i sei tipi creati nel lettore di Zotero desktop. `date_modified` sempre presente. Il documento ha anche un .docx e un .png |
 | `create-collection` | LIVE-CC-01 primo livello; 02 sottocollezione; 03 nome ripulito + override; 04 nome vuoto; 05 genitore inesistente leggibile |
