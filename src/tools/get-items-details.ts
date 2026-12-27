@@ -10,7 +10,7 @@ import { ITEM_KEY_HINT } from "../utils/error-hints.js";
 export const toolConfig = {
   name: "get_items_details",
   description:
-    "Get metadata for multiple Zotero items in a single call. Accepts an array of item keys and returns a map of key → metadata. Use this instead of one call per item. Returns all type-specific fields (e.g. bookTitle for bookSection, proceedingsTitle for conferencePaper, university for thesis). Each entry also carries its current `version`: pass it to update_item to edit the item safely (update_item rejects a stale version). Set include_abstract to include abstracts (excluded by default to keep responses lightweight). Keys not found in the library are listed in not_found (present only when some are missing).",
+    "Get metadata for multiple Zotero items in a single call. Accepts an array of item keys and returns a map of key → metadata. Use this instead of one call per item. Returns all type-specific fields (e.g. bookTitle for bookSection, proceedingsTitle for conferencePaper, university for thesis). Each entry also carries its current `version`: pass it to update_item to edit the item safely (update_item rejects a stale version). Set include_abstract to include abstracts (excluded by default to keep responses lightweight). Tags are not included, nor are the annotations on the item's PDF: use get_annotations for those. Keys not found in the library are listed in not_found (present only when some are missing).",
   inputSchema: {
     item_keys: z
       .array(zoteroKey())

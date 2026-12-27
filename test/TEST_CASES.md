@@ -149,13 +149,16 @@ test normali. Non restano `it.fails` nella suite.
 |---|---|---|
 | GA-01 | item padre con un PDF annotato | annotazioni in ordine di lettura con i propri tag, mai quelli del documento |
 | GA-02 | chiave dell'allegato | solo le sue annotazioni, 2 richieste |
-| GA-03 | 130 annotazioni | lette tutte le pagine |
+| GA-03 | 130 annotazioni, `start`/`limit` | lette tutte le pagine; 100 per chiamata, `truncated` e `next_start`; oltre la fine lista vuota |
 | GA-04 | PDF + EPUB + nota + link web | letti PDF ed EPUB; nota ignorata, nessuna richiesta per il link |
+| GA-04b | allegati Word, immagine e senza tipo accanto al PDF | saltati (l'API risponde 400 a /children), annotazioni del PDF restituite; passati direttamente → vuoto |
 | GA-05 | annotazione immagine, autore (gruppi), senza tag | niente `text`, `author` presente, `tags: []` |
 | GA-06 | nessuna annotazione / nessun file | risultato vuoto con suggerimento, senza isError |
 | GA-07 | chiave di un'annotazione o di una nota | isError con `parent_item`, se c'è |
 | GA-08/09 | 404 / altri errori Zotero | "Item not found" / errore strutturato |
 | GA-10 | item_key mancante / libreria di gruppo | isError di validazione / path `/groups/<id>` |
+| GA-11 | filtro `tags` | almeno uno, maiuscole ignorate, prima della paginazione; nessuna corrispondenza → `available_tags`; `[]` e limit 201 rifiutati |
+| GA-12 | gruppo senza annotationAuthorName; indici di lunghezza diversa | `author` da `meta.createdByUser`; ordine numerico |
 
 ## get_user_id (`get-user-id.test.ts`)
 | ID | Scenario | Atteso |
@@ -909,7 +912,7 @@ gruppo `mzt-test…` quando è verificata (riga "pulizia avanzi gruppo"), perch�
 | `get-collection-items` | LIVE-GCI-01 collezione con 3 voci note + inclusione delle fixture; 02 sottocollezione; 03 105 voci (paginazione >100); 04 allegato standalone escluso/incluso; 05 vuota; 06 inesistente / chiave mancante; 07 override |
 | `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota |
 | `get-item-fulltext` | LIVE-GIF-01 PDF importato → testo; 02 max_characters; 03 chiave dell'allegato; 04 webpage; 05 URL senza allegati; 06 nessun PDF; 07 inesistente / max_characters non numerico; 08 solo un link a un PDF → guida al link (LIVE-STALE-3) |
-| `get-annotations` | LIVE-GA-01 dal documento: 3 annotazioni create via API fuori ordine → ordinate, con i propri tag; 02 dalla chiave del PDF; 03 voce senza allegati, chiave di un'annotazione, chiave inesistente |
+| `get-annotations` | LIVE-GA-01 dal documento: 3 annotazioni create via API fuori ordine → ordinate, con i propri tag; 02 dalla chiave del PDF; 03 voce senza allegati, chiave di un'annotazione, chiave inesistente; 04 filtro e paginazione; 05 autore in un gruppo. Il documento ha anche un .docx e un .png |
 | `create-collection` | LIVE-CC-01 primo livello; 02 sottocollezione; 03 nome ripulito + override; 04 nome vuoto; 05 genitore inesistente leggibile |
 | `add-items` | LIVE-AI-01 8 tipi con collezione e tag, campi verificati via API; 02 55 voci in due POST; 03 tipo/campo/creatorType non validi, lista vuota; 04 collezione inesistente leggibile |
 | `add-items-by-doi` (soft) | LIVE-AID-01 metadati Crossref, nessun allegato; 02 DOI inesistente; 03 parziale; 04 forma URL `https://doi.org/…` risolta da doi.org, campo DOI senza prefisso; 05 DOI OA → PDF allegato; 06 lista vuota |

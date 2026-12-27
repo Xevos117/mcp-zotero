@@ -241,7 +241,7 @@ available in every project (the default `local` scope covers only the current pr
 | `search_library` | Search by query, or list items sorted by field (date, title, etc.) |
 | `get_items_details` | Batch metadata retrieval for multiple items — returns all type-specific fields (bookTitle, proceedingsTitle, university, etc.), the `authors` string, the structured `creators` and each item's current `version` (needed by `update_item`); keys not in the library are listed in `not_found` |
 | `get_item_fulltext` | Get full-text content of a PDF attachment via Zotero's fulltext index |
-| `get_annotations` | Get the annotations made in Zotero on an item's attachments (highlights, comments, notes on the page) in reading order, each with its text, comment, color, page and tags. Read-only |
+| `get_annotations` | Get the annotations made in Zotero on a document (highlights, comments, notes on the page) from its key, in reading order, each with its text, comment, color, page and own tags. Optional `tags` filter; 100 per call, then `start`. Read-only |
 | `check_retractions` | Check items (by `item_keys` or `collection_key`) for retractions, expressions of concern or corrections via Crossref (Retraction Watch data). Read-only; reports a `status` per item with any notices |
 | `find_duplicates` | Find duplicate items (same DOI or normalized title/year) in the library or a collection; or, given DOIs, report which are already present (use before `add_items_by_doi`). Read-only — never merges or deletes |
 

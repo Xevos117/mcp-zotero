@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { live, startLive, LiveServer, createItems, title, trackItems, FAKE_KEY } from "./helpers/live.js";
+import { live, startLive, LiveServer, createItems, title, trackItems, web, FAKE_KEY } from "./helpers/live.js";
 
 /** Annotazioni vere create via Web API su un PDF importato dalla run, fuori ordine e con tag propri. */
 describe.skipIf(!live.enabled)("get_annotations (live)", () => {
@@ -32,6 +32,11 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
     if (imported.isError) throw new Error(`import_pdf_to_zotero in setup: ${imported.text}`);
     attachment = imported.json.item_key;
     trackItems(attachment);
+    // allegati non annotabili accanto al PDF: l'API risponde 400 a /children su questi
+    await createItems([
+      { itemType: "attachment", parentItem: parent, linkMode: "imported_file", title: title("supplement.docx"), filename: "supplement.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+      { itemType: "attachment", parentItem: parent, linkMode: "imported_file", title: title("figure.png"), filename: "figure.png", contentType: "image/png" },
+    ]);
     keys = await createItems([
       highlight(2, "third", { tags: [{ tag: "question" }], annotationComment: "why?" }),
       highlight(0, "first", { tags: [{ tag: "concept" }] }),
@@ -69,5 +74,29 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
     expect(single.isError).toBe(true);
     expect(single.json.parent_item).toBe(attachment);
     expect((await s.call("get_annotations", { item_key: FAKE_KEY })).json.error).toBe("Item not found in this library");
+  });
+
+  it("LIVE-GA-04 filtro tags e paginazione", async () => {
+    const q = await s.call("get_annotations", { item_key: parent, tags: ["QUESTION"] });
+    expect(q.json.annotations.map((a: { key: string }) => a.key)).toEqual([keys[0]]);
+    const none = await s.call("get_annotations", { item_key: parent, tags: ["mzt-nope"] });
+    expect(none.json.available_tags).toEqual(expect.arrayContaining(["concept", "question"]));
+    const page = await s.call("get_annotations", { item_key: parent, limit: 2 });
+    expect(page.json).toMatchObject({ total_annotations: 3, truncated: true, next_start: 2 });
+    const rest = await s.call("get_annotations", { item_key: parent, limit: 2, start: 2 });
+    expect(rest.json.annotations.map((a: { key: string }) => a.key)).toEqual([keys[0]]);
+  });
+
+  it.skipIf(!live.groupId)("LIVE-GA-05 gruppo: l'annotazione ha l'autore anche senza annotationAuthorName", async () => {
+    const group = web().withLibrary(`groups/${live.groupId}`);
+    const tags = [{ tag: live.runTag }];
+    const [doc] = await group.create("items", [{ itemType: "book", title: title("group annotations"), tags }]);
+    const [pdf] = await group.create("items", [{ itemType: "attachment", parentItem: doc, linkMode: "imported_file", title: title("group.pdf"), filename: "group.pdf", contentType: "application/pdf", tags }]);
+    await group.create("items", [{ ...highlight(0, "shared"), parentItem: pdf, tags }]);
+    const r = await s.call("get_annotations", { item_key: doc, library_type: "group", library_id: live.groupId! });
+    expect(r.isError).toBe(false);
+    // solo un booleano: il nome identifica l'account di test e non deve finire nei log
+    const author = r.json.annotations[0].author;
+    expect(typeof author === "string" && author.length > 0).toBe(true);
   });
 });

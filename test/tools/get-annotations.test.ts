@@ -7,6 +7,7 @@ import {
   expectApiError,
   ZOTERO_ERROR_STATUSES,
 } from "../helpers/mcp-harness.js";
+import { jsonResponse } from "../helpers/fake-net.js";
 import { ZBASE, ZItem, zSingle, zList, zError, zLibraryQuery, article, pdfAttachment } from "../helpers/zotero-fake.js";
 
 const PARENT = "PARQQQQR";
@@ -67,13 +68,22 @@ describe("get_annotations (MCP)", () => {
     expect(h.net.calls.map((c) => c.url.pathname.split("/items/")[1])).toEqual([PDF, `${PDF}/children`]);
   });
 
-  it("GA-03 più di 100 annotazioni: lette tutte le pagine", async () => {
+  it("GA-03 più di 100 annotazioni: lette tutte le pagine, restituite 100 alla volta con next_start", async () => {
     const many = Array.from({ length: 130 }, (_, i) => annotation(`K${i}`, String(i).padStart(5, "0")));
     h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
     h.net.on("GET", children(PDF), zLibraryQuery(many));
     const out = await h.call("get_annotations", { item_key: PDF });
     expect(out.json.total_annotations).toBe(130);
-    expect(out.json.annotations.map((a: { key: string }) => a.key)).toEqual(many.map((m) => m.key));
+    const keys = (o: typeof out) => o.json.annotations.map((a: { key: string }) => a.key);
+    expect(keys(out)).toEqual(many.slice(0, 100).map((m) => m.key));
+    expect(out.json).toMatchObject({ truncated: true, next_start: 100 });
+    const rest = await h.call("get_annotations", { item_key: PDF, start: 100 });
+    expect(keys(rest)).toEqual(many.slice(100).map((m) => m.key));
+    expect(rest.json).not.toHaveProperty("truncated");
+    const mid = await h.call("get_annotations", { item_key: PDF, start: 10, limit: 5 });
+    expect(keys(mid)).toEqual(many.slice(10, 15).map((m) => m.key));
+    expect(mid.json.next_start).toBe(15);
+    expect((await h.call("get_annotations", { item_key: PDF, start: 500 })).json).toEqual({ item_key: PDF, total_annotations: 130, annotations: [] });
   });
 
   it("GA-04 più allegati (PDF, EPUB): tutti letti; note e link web ignorati", async () => {
@@ -89,6 +99,60 @@ describe("get_annotations (MCP)", () => {
     const out = await h.call("get_annotations", { item_key: PARENT });
     expect(out.json.annotations.map((a: { attachment_key: string }) => a.attachment_key)).toEqual([PDF, "EPBQQQQR"]);
     expect(h.net.requests("GET", children("LNKQQQQR"))).toHaveLength(0);
+  });
+
+  it("GA-04b allegati non annotabili (Word, immagine, senza tipo): saltati, le annotazioni del PDF restano", async () => {
+    h.net.on("GET", url(PARENT), zSingle(article(PARENT)));
+    h.net.on("GET", children(PARENT), zList([
+      pdfAttachment("DCXQQQQR", PARENT, { contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
+      pdfAttachment("PNGQQQQR", PARENT, { contentType: "image/png" }),
+      pdfAttachment("VTAQQQQR", PARENT, { contentType: "" }),
+      pdfAttachment(PDF, PARENT),
+    ]));
+    // come l'API reale: 400 a /children su un allegato non annotabile
+    for (const k of ["DCXQQQQR", "PNGQQQQR", "VTAQQQQR"]) h.net.on("GET", children(k), zError(400, "/children can only be called on PDF, EPUB, and snapshot attachments"));
+    h.net.on("GET", children(PDF), zList([annotation("ANNQQQQ2", "1")]));
+    const out = await h.call("get_annotations", { item_key: PARENT });
+    expect(out.isError, out.text).toBe(false);
+    expect(out.json.total_annotations).toBe(1);
+
+    h.net.on("GET", url("DCXQQQQR"), zSingle(pdfAttachment("DCXQQQQR", PARENT, { contentType: "application/msword" })));
+    const direct = await h.call("get_annotations", { item_key: "DCXQQQQR" });
+    expect(direct.isError).toBe(false);
+    expect(direct.json.suggestion).toMatch(/no stored PDF, EPUB or web snapshot/);
+  });
+
+  it("GA-11 filtro tags: almeno uno, senza distinzione di maiuscole, prima della paginazione; nessuno → available_tags", async () => {
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), zList([
+      annotation("ANNQQQQ2", "1", { tags: [{ tag: "concept" }] }),
+      annotation("ANNQQQQ3", "2", { tags: [{ tag: "Question" }] }),
+      annotation("ANNQQQQ4", "3"),
+      annotation("ANNQQQQ5", "4", { tags: [{ tag: "question" }, { tag: "intuition" }] }),
+    ]));
+    const get = async (args: Record<string, unknown>) => (await h.call("get_annotations", { item_key: PDF, ...args })).json;
+    const keys = (j: { annotations: Array<{ key: string }> }) => j.annotations.map((a) => a.key);
+    const q = await get({ tags: ["question"], limit: 1 });
+    expect(q).toMatchObject({ total_annotations: 2, truncated: true, next_start: 1 });
+    expect(keys(q)).toEqual(["ANNQQQQ3"]);
+    expect(keys(await get({ tags: ["question"], start: 1 }))).toEqual(["ANNQQQQ5"]);
+    expect(keys(await get({ tags: ["concept", "intuition"] }))).toEqual(["ANNQQQQ2", "ANNQQQQ5"]);
+    const none = await h.call("get_annotations", { item_key: PDF, tags: ["questions"] });
+    expect(none.isError).toBe(false);
+    expect(none.json).toMatchObject({ message: "No annotations with these tags", available_tags: ["Question", "concept", "intuition", "question"] });
+    expectValidationError(await h.call("get_annotations", { item_key: PDF, tags: [] }), "tags");
+    expectValidationError(await h.call("get_annotations", { item_key: PDF, limit: 201 }), "limit");
+  });
+
+  it("GA-12 gruppo senza annotationAuthorName: autore da meta.createdByUser; ordine numerico con zeri di lunghezza diversa", async () => {
+    const withUser = (item: ZItem, createdByUser: Record<string, unknown>) => ({ key: item.key, version: 1, library: {}, links: {}, meta: { createdByUser }, data: item });
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT, { contentType: "text/html" })));
+    h.net.on("GET", children(PDF), jsonResponse([
+      withUser(annotation("ANNQQQQ3", "10000000"), { id: 1, username: "ada", name: "Ada L." }),
+      withUser(annotation("ANNQQQQ2", "9999999"), { id: 2, username: "alan", name: "" }),
+    ], { headers: { "Total-Results": "2" } }));
+    const { annotations } = (await h.call("get_annotations", { item_key: PDF })).json;
+    expect(annotations.map((a: { key: string; author: string }) => [a.key, a.author])).toEqual([["ANNQQQQ2", "alan"], ["ANNQQQQ3", "Ada L."]]);
   });
 
   it("GA-05 annotazione immagine in un gruppo: niente text, autore presente, tags sempre un array", async () => {
@@ -111,7 +175,7 @@ describe("get_annotations (MCP)", () => {
     h.net.on("GET", children(PARENT), zList([]));
     const noFile = await h.call("get_annotations", { item_key: PARENT });
     expect(noFile.isError).toBe(false);
-    expect(noFile.json.suggestion).toMatch(/no stored file/);
+    expect(noFile.json.suggestion).toMatch(/no stored PDF, EPUB or web snapshot/);
   });
 
   it("GA-07 chiave di un'annotazione o di una nota → errore con il genitore da usare", async () => {
