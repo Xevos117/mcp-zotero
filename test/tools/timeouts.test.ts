@@ -27,7 +27,7 @@ describe("timeout delle chiamate di rete (MCP)", () => {
   });
 
   it("TO-01 Web API Zotero ferma (zotero-api-client) → isError che nomina la richiesta", async () => {
-    h.net.on("GET", `${ZBASE}/items`, hang());
+    h.net.on("GET", `${ZBASE}/items/top`, hang());
     const out = await h.call("search_library", { query: "x" });
     expect(out.isError).toBe(true);
     expect(out.text).toContain(`Zotero API request (GET) ${BOUND} (api.zotero.org)`);

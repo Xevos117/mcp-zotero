@@ -108,11 +108,11 @@ describe("e2e: build/server.js su stdio", () => {
   });
 
   it("E2E-05 search_library", async () => {
-    fake.net.on("GET", ITEMS, zLibraryQuery([article("AAAARRRR"), article("BBBB2222")]));
+    fake.net.on("GET", `${ITEMS}/top`, zLibraryQuery([article("AAAARRRR"), article("BBBB2222")]));
     const out = await call(s, "search_library", { query: "attention" });
     expect(out.isError).toBe(false);
     expect(out.json.map((i: { key: string }) => i.key)).toEqual(["AAAARRRR", "BBBB2222"]);
-    const req = fake.net.requests("GET", ITEMS).at(-1)!;
+    const req = fake.net.requests("GET", `${ITEMS}/top`).at(-1)!;
     expect(req.url.searchParams.get("q")).toBe("attention");
     expect(req.headers.get("zotero-api-key")).toBe("e2e-fake-key");
     // default senza variabili di libreria: libreria utente /users/{ZOTERO_USER_ID}/

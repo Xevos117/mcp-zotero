@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { live, startLive, LiveServer, title, web } from "./helpers/live.js";
+import { live, startLive, LiveServer, createItems, title, web } from "./helpers/live.js";
 import { poll } from "./helpers/zotero-web.js";
 
 describe.skipIf(!live.enabled)("search_library (live)", () => {
@@ -37,7 +37,7 @@ describe.skipIf(!live.enabled)("search_library (live)", () => {
   });
 
   it("LIVE-SL-04 limit 500 → al massimo 100 (limite dell'API)", async () => {
-    const total = await web().totalResults("items");
+    const total = await web().totalResults("items/top");
     const r = await s.call("search_library", { limit: 500 });
     expect(r.json.length).toBe(Math.min(100, total));
   });
@@ -71,5 +71,20 @@ describe.skipIf(!live.enabled)("search_library (live)", () => {
     const ghost = await s.call("search_library", { library_type: "group", library_id: "999999999", limit: 1 });
     expect(ghost.isError).toBe(true);
     expect(ghost.text).toMatch(/40[34]/);
+  });
+
+  it("LIVE-SL-09 di base solo documenti, trovati anche dal titolo di un figlio; include_children elenca i figli", async () => {
+    const word = `mztchild${live.runId.replace(/[^a-z0-9]/g, "")}`;
+    const [doc] = await createItems([{ itemType: "book", title: title("Search parent") }]);
+    const [link, note] = await createItems([
+      { itemType: "attachment", parentItem: doc, linkMode: "linked_url", title: word, url: "https://example.org/mzt-search" },
+      { itemType: "note", parentItem: doc, note: `<p>${word}</p>` },
+    ]);
+    const keys = (r: { json: Array<{ key: string }> }) => r.json.map((i) => i.key);
+    const docs = await poll(() => s.call("search_library", { query: word }), (x) => Array.isArray(x.json) && x.json.length > 0);
+    expect(keys(docs)).toEqual([doc]);
+    const all = await poll(() => s.call("search_library", { query: word, include_children: true }), (x) => x.json?.length === 2);
+    expect(keys(all).sort()).toEqual([link, note].sort());
+    expect(all.json.every((i: { parentItem?: string }) => i.parentItem === doc)).toBe(true);
   });
 });

@@ -67,6 +67,7 @@ describe("e2e: libreria di gruppo (ZOTERO_LIBRARY_TYPE=group, ZOTERO_LIBRARY_ID=
 
   it("E2E-G02 lettura: search_library, get_collections, get_collection_items, get_items_details", async () => {
     fake.net.on("GET", GITEMS, zLibraryQuery([article("AAAARRRR"), article("BBBB2222")]));
+    fake.net.on("GET", `${GITEMS}/top`, zLibraryQuery([article("AAAARRRR"), article("BBBB2222")]));
     fake.net.on("GET", `${GBASE}/collections`, zList([collection("CPLQQQQR", "Team")]));
     fake.net.on("GET", `${GBASE}/collections/CPLQQQQR/items`, zList([article("AAAARRRR")]));
 

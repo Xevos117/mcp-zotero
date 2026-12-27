@@ -64,7 +64,7 @@ test normali. Non restano `it.fails` nella suite.
 ## search_library (`test/tools/search-library.test.ts`)
 | ID | Scenario | Atteso |
 |---|---|---|
-| SL-01 | query | GET /items `q`, sort=dateAdded, direction=desc, limit=25, API key; lista formattata con dateAdded |
+| SL-01 | query | GET /items/top `q`, sort=dateAdded, direction=desc, limit=25, API key; lista formattata con dateAdded |
 | SL-02 | senza query | nessun `q` |
 | SL-03 | query di soli spazi / con spazi | trattata come nessuna query: elenca gli item (nessun errore), `q` omesso; query con spazi trimmata |
 | SL-04 | limit 500 | limit=100 |
@@ -78,6 +78,7 @@ test normali. Non restano `it.fails` nella suite.
 | SL-14 | creator istituzionale (solo `name`) | nella stringa `authors` (prima: "No authors listed", trovato dall'agente smoke; corretto nel livello 3b) |
 | SL-15 | 403 con corpo "Invalid key" | `details` "Invalid key"; `hint`: riprovare non serve, pagina zotero.org/settings/keys, ZOTERO_API_KEY nelle impostazioni del server, riavvio del client; nessuna chiave né URL dell'API nel testo |
 | SL-16 | 429 con Retry-After: 12 | `retry_after_s` 12, `hint` "Wait 12 s and retry once…" |
+| SL-17 | `include_children` true / false / non booleano | GET /items con i figli e il loro `parentItem` / GET /items/top / isError di validazione |
 
 ## get_collections (`get-collections.test.ts`)
 | ID | Scenario | Atteso |
@@ -910,7 +911,7 @@ gruppo `mzt-test…` quando è verificata (riga "pulizia avanzi gruppo"), perch�
 | File | Casi |
 |---|---|
 | `get-user-id` | LIVE-GUI-01 libreria della chiave; 02 senza arguments / argomenti in più; 03 21 tool |
-| `search-library` | LIVE-SL-01 query sul titolo → solo quella voce; 02 sort title asc sul prefisso della run; 03 5 sort × 2 direzioni; 04 limit 500 → min(100, totale); 05 dateAdded desc ordinato; 06 nessun risultato senza isError; 07 argomenti non validi; 08 override utente, gruppo senza id, gruppo inesistente |
+| `search-library` | LIVE-SL-01 query sul titolo → solo quella voce; 02 sort title asc sul prefisso della run; 03 5 sort × 2 direzioni; 04 limit 500 → min(100, totale); 05 dateAdded desc ordinato; 06 nessun risultato senza isError; 07 argomenti non validi; 08 override utente, gruppo senza id, gruppo inesistente; 09 parola solo nei figli → il documento, con `include_children` i figli |
 | `get-collections` | LIVE-GC-01 collezione e sottocollezione con genitore; 02 include_trashed; 03 override e tipo sbagliato |
 | `get-collection-items` | LIVE-GCI-01 collezione con 3 voci note + inclusione delle fixture; 02 sottocollezione; 03 105 voci (paginazione >100); 04 allegato standalone escluso/incluso; 05 vuota; 06 inesistente / chiave mancante; 07 override |
 | `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota |
@@ -1280,8 +1281,7 @@ Indagate una per una su `main` @ 5a0f772.
 - Le fixture usano chiavi nel formato reale di Zotero (8 caratteri da `23456789ABCDEFGHIJKLMNPQRSTUVWXYZ`): chiavi con 0/1/O o
   più corte vengono rifiutate prima di qualsiasi richiesta.
 - Attriti segnalati dall'agente smoke, lasciati come sono (comportamento attuale, non bug): `get_collection_items`
-  riporta in `total_items` anche allegati e note nascosti di default (`returned_items` può essere minore); gli
-  allegati linked_url compaiono come risultati di primo livello in `search_library` (che non usa `/items/top`); i PDF
+  riporta in `total_items` anche allegati e note nascosti di default (`returned_items` può essere minore); i PDF
   allegati da `add_items_by_doi`/`find_and_attach_pdfs` non ricevono i `tags` del genitore (la pulizia dal vivo li
   trova come figli di una voce della run).
 - Il fake segue il comportamento osservato nel test dal vivo del 2026-10-10 (itemKey, 404 delle collezioni,

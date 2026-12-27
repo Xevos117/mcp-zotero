@@ -10,9 +10,10 @@ import {
   expectEmptyResult,
 } from "../helpers/mcp-harness.js";
 import { networkError, statusResponse } from "../helpers/fake-net.js";
-import { ZBASE, zList, zError, article } from "../helpers/zotero-fake.js";
+import { ZBASE, zList, zError, article, pdfAttachment } from "../helpers/zotero-fake.js";
 
-const ITEMS = `${ZBASE}/items`;
+const ITEMS = `${ZBASE}/items/top`;
+const ALL_ITEMS = `${ZBASE}/items`;
 
 describe("search_library (MCP)", () => {
   let h: Harness;
@@ -23,7 +24,7 @@ describe("search_library (MCP)", () => {
     await h.close();
   });
 
-  it("SL-01 query: GET /items con q, sort/direction/limit di default e lista formattata", async () => {
+  it("SL-01 query: GET /items/top con q, sort/direction/limit di default e lista formattata", async () => {
     h.net.on("GET", ITEMS, zList([article("AAAA1111"), article("BBBB2222", { title: "Second" })]));
 
     const out = await h.call("search_library", { query: "deep learning" });
@@ -47,6 +48,22 @@ describe("search_library (MCP)", () => {
     expect(req.url.searchParams.get("limit")).toBe("25");
     expect(carriesApiKey(req.headers)).toBe(true);
     expect(h.net.calls).toHaveLength(1);
+  });
+
+  it("SL-17 include_children: GET /items, figli con parentItem; senza, solo /items/top", async () => {
+    h.net.on("GET", ALL_ITEMS, zList([pdfAttachment("ATTQQQQR", "AAAARRRR"), article("AAAARRRR")]));
+    const all = await h.call("search_library", { query: "x", limit: 7, include_children: true });
+    expect(all.json).toEqual([
+      expect.objectContaining({ key: "ATTQQQQR", itemType: "attachment", parentItem: "AAAARRRR" }),
+      expect.not.objectContaining({ parentItem: expect.anything() }),
+    ]);
+    const params = h.net.requests("GET", ALL_ITEMS)[0].url.searchParams;
+    expect([params.get("q"), params.get("limit"), params.get("sort")]).toEqual(["x", "7", "dateAdded"]);
+
+    h.net.on("GET", ITEMS, zList([article("AAAARRRR")]));
+    for (const args of [{}, { include_children: false }]) expect((await h.call("search_library", args)).json).toHaveLength(1);
+    expect(h.net.requests("GET", ITEMS)).toHaveLength(2);
+    expectValidationError(await h.call("search_library", { include_children: "yes" }), "include_children");
   });
 
   it("SL-02 senza query: elenco recenti, nessun parametro q", async () => {
