@@ -163,6 +163,8 @@ test normali. Non restano `it.fails` nella suite.
 | GA-14 | due file, risposta dal più recente | annotazioni del file aggiunto prima per prime |
 | GA-15 | file nel cestino | vuoto con spiegazione, figli non letti |
 | GA-16 | filtro `modified_since` + paginazione | solo le annotazioni con dateModified >= timestamp (inclusivo); limit e start paginano sul filtro; nessuna corrispondenza → vuoto con eco di `modified_since` |
+| GA-17 | tags e modified_since combinati, nessuna corrispondenza | messaggio vuoto che menziona entrambi i filtri (non solo la data); eco di item_key, tags e modified_since |
+| GA-18 | validazione formato `modified_since` | rifiuta numero, stringa vuota e timestamp senza Z/offset (errore sul campo); accetta data sola, timestamp con Z e con offset |
 
 ## get_user_id (`get-user-id.test.ts`)
 | ID | Scenario | Atteso |

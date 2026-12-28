@@ -267,4 +267,39 @@ describe("get_annotations (MCP)", () => {
     const none = await h.call("get_annotations", { item_key: PDF, modified_since: "2027-01-01T10:00:00Z" });
     expect(expectEmptyResult(none, "No annotations modified since this date")).toMatchObject({ item_key: PDF, modified_since: "2027-01-01T10:00:00Z" });
   });
+
+  it("GA-17 tags e modified_since combinati: nessun risultato → messaggio che menziona entrambi i filtri", async () => {
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), zList([
+      annotation("ANNQQQQ2", "1", { dateModified: "2026-12-21T10:00:00Z", tags: [{ tag: "stale" }] }),
+      annotation("ANNQQQQ3", "2", { dateModified: "2026-12-22T10:00:00Z", tags: [{ tag: "new" }] }),
+    ]));
+    const none = await h.call("get_annotations", { item_key: PDF, modified_since: "2026-12-22T00:00:00Z", tags: ["stale"] });
+    expect(expectEmptyResult(none, "No annotations modified since this date with these tags")).toMatchObject({ item_key: PDF, modified_since: "2026-12-22T00:00:00Z", tags: ["stale"] });
+  });
+
+  it("GA-18 validazione di modified_since: rifiuta numero, stringa vuota e timestamp senza Z/offset; accetta data sola, Z e offset", async () => {
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), zList([
+      annotation("ANNQQQQ2", "1", { dateModified: "2026-12-20T10:00:00Z" }),
+      annotation("ANNQQQQ3", "2", { dateModified: "2026-12-21T18:32:14Z" }),
+      annotation("ANNQQQQ4", "3", { dateModified: "2026-12-22T04:13:21Z" }),
+    ]));
+    const call = async (args: Record<string, unknown>) => await h.call("get_annotations", { item_key: PDF, ...args });
+    const get = async (args: Record<string, unknown>) => (await call(args)).json;
+    const keys = (j: { annotations: Array<{ key: string }> }) => j.annotations.map((a) => a.key);
+
+    const num = await call({ modified_since: "12" });
+    expectValidationError(num, "modified_since");
+    const empty = await call({ modified_since: "" });
+    expectValidationError(empty, "modified_since");
+    const noOff = await call({ modified_since: "2026-12-20T10:00:00" });
+    expectValidationError(noOff, "modified_since");
+    const bareDate = await get({ modified_since: "2026-12-21" });
+    expect(keys(bareDate)).toEqual(["ANNQQQQ3", "ANNQQQQ4"]);
+    const withZ = await get({ modified_since: "2026-12-21T10:00:00Z" });
+    expect(keys(withZ)).toEqual(["ANNQQQQ3", "ANNQQQQ4"]);
+    const withOff = await get({ modified_since: "2026-12-21T15:00:00-05:00" });
+    expect(keys(withOff)).toEqual(["ANNQQQQ4"]);
+  });
 });
