@@ -15,6 +15,7 @@ const MAX_LIMIT = 200;
 const MAX_PAGE_CHARS = 40_000;
 /** Files of one document read at the same time: few, because a request refused for rate limits fails the whole call. */
 const MAX_PARALLEL_FILES = 3;
+const MS_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2}))?$/;
 
 export const toolConfig = {
   name: "get_annotations",
@@ -47,8 +48,10 @@ Read-only. Child notes are not annotations and are not returned. For the text of
     modified_since: z
       .string()
       .trim()
+      .regex(MS_DATE_PATTERN, "modified_since: use a UTC date (2026-12-20) or a timestamp with Z or offset")
+      .refine((s) => !Number.isNaN(Date.parse(s)), "not a real calendar date")
       .optional()
-      .describe("Only annotations modified at or after this UTC timestamp (ISO 8601, e.g. 2026-12-20T12:00:00Z; a bare date counts as midnight UTC). Combines with tags. Omit for all annotations."),
+      .describe("Return only annotations modified at or after this UTC timestamp (ISO 8601, e.g. 2026-12-20T12:00:00Z; a bare date counts as midnight UTC). Omit for all annotations."),
     limit: z
       .number()
       .int()
@@ -181,13 +184,6 @@ export async function handleGetAnnotations(
   }
 
   const sinceMs = modified_since ? Date.parse(modified_since) : undefined;
-  if (modified_since && Number.isNaN(sinceMs)) {
-    return formatErrorResponse(
-      "'modified_since' is not a valid ISO 8601 timestamp",
-      { modified_since, hint: "Use UTC like 2026-12-20T12:00:00Z, or a date alone like 2026-12-20 (midnight UTC)." }
-    );
-  }
-
   const wanted = tags && new Set(tags.map((t) => t.toLowerCase()));
   const matching = all.filter((a) =>
     (!wanted || a.tags.some((t) => wanted.has(t.toLowerCase()))) &&
@@ -195,10 +191,18 @@ export async function handleGetAnnotations(
   );
   if (matching.length === 0) {
     const available = [...new Set(all.flatMap((a) => a.tags))].sort();
+    if (sinceMs !== undefined && tags) {
+      return formatEmptyResult("No annotations modified since this date with these tags", {
+        item_key,
+        tags,
+        modified_since,
+        available_tags: available,
+        suggestion: `The item has ${all.length} annotation(s), none modified at or after ${modified_since} with these tags. Widen the search by omitting one filter.`,
+      });
+    }
     if (sinceMs !== undefined) {
       return formatEmptyResult("No annotations modified since this date", {
         item_key,
-        ...(tags && { tags }),
         modified_since,
         available_tags: available,
         suggestion: `The item has ${all.length} annotation(s), none modified at or after ${modified_since}. Omit modified_since to get them all.`,
