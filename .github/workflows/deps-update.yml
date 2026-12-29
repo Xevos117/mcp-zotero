@@ -38,6 +38,7 @@ jobs:
       id-token: write # Anthropic federation exchange prepared by scripts/run-agent.mjs (stripped from the agent's env)
     env:
       NPM_CONFIG_IGNORE_SCRIPTS: "true" # also for every npm command the agent runs
+      NPM_CONFIG_MIN_RELEASE_AGE: "7" # days, as MIN_RELEASE_AGE_DAYS in the gate: npm never offers a newer release
     outputs:
       has_patch: ${{ steps.patch.outputs.has_patch }}
       has_issue: ${{ steps.issue.outputs.has_issue }}

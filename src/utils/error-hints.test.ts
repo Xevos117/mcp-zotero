@@ -73,6 +73,7 @@ describe("describeError", () => {
     expect(d.error).toBe("Zotero API request (POST) timed out after 30 s (api.zotero.org)");
     expect(d.hint).toMatch(/Retry once/);
     expect(d.hint).toMatch(/duplicates/);
+    expect(d.hint).toContain("include_children: true");
   });
 
   it("network error → cause included, retry then tell the user about connectivity", () => {

@@ -493,7 +493,8 @@ const F10_ROWS = [
 function limitProblem(call, max) {
   if (call.result?.isError) return "error (expected at most the documented maximum, not an error)";
   const json = successJson(call);
-  if (Array.isArray(json) && json.length > max) return `${json.length} results (expected at most ${max})`;
+  const rows = Array.isArray(json) ? json : json?.items; // a bare array before 2.2.0
+  if (Array.isArray(rows) && rows.length > max) return `${rows.length} results (expected at most ${max})`;
   return null;
 }
 

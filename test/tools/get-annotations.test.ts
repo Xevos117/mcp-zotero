@@ -42,6 +42,19 @@ describe("get_annotations (MCP)", () => {
     await h.close();
   });
 
+  const call = (args: Record<string, unknown>) => h.call("get_annotations", { item_key: PDF, ...args });
+  const get = async (args: Record<string, unknown>) => (await call(args)).json;
+  const keys = (j: { annotations: Array<{ key: string }> }) => j.annotations.map((a) => a.key);
+  /** One PDF with three annotations, changed on December 20, 21 and 22. */
+  const serveDated = () => {
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), zList([
+      annotation("ANNQQQQ2", "1", { dateModified: "2026-12-20T10:00:00Z" }),
+      annotation("ANNQQQQ3", "2", { dateModified: "2026-12-21T18:32:14Z" }),
+      annotation("ANNQQQQ4", "3", { dateModified: "2026-12-22T04:13:21Z" }),
+    ]));
+  };
+
   it("GA-01 item padre: annotazioni del PDF in ordine di lettura, con i propri tag e non quelli del documento", async () => {
     h.net.on("GET", url(PARENT), zSingle(article(PARENT, { tags: [{ tag: "doc-tag" }] })));
     h.net.on("GET", children(PARENT), zList([pdfAttachment(PDF, PARENT)]));
@@ -132,13 +145,12 @@ describe("get_annotations (MCP)", () => {
       annotation("ANNQQQQ4", "3"),
       annotation("ANNQQQQ5", "4", { tags: [{ tag: "question" }, { tag: "intuition" }] }),
     ]));
-    const get = async (args: Record<string, unknown>) => (await h.call("get_annotations", { item_key: PDF, ...args })).json;
-    const keys = (j: { annotations: Array<{ key: string }> }) => j.annotations.map((a) => a.key);
     const q = await get({ tags: ["question"], limit: 1 });
     expect(q).toMatchObject({ total_annotations: 2, truncated: true, next_start: 1 });
     expect(keys(q)).toEqual(["ANNQQQQ3"]);
     expect(keys(await get({ tags: ["question"], start: 1 }))).toEqual(["ANNQQQQ5"]);
     expect(keys(await get({ tags: ["concept", "intuition"] }))).toEqual(["ANNQQQQ2", "ANNQQQQ5"]);
+    expect(keys(await get({ tags: ["Cóncept"] }))).toEqual(["ANNQQQQ2"]);
     const none = await h.call("get_annotations", { item_key: PDF, tags: ["questions"] });
     expect(expectEmptyResult(none, "No annotations with these tags")).toMatchObject({ available_tags: ["Question", "concept", "intuition", "question"] });
     expectValidationError(await h.call("get_annotations", { item_key: PDF, tags: [] }), "tags");
@@ -251,14 +263,7 @@ describe("get_annotations (MCP)", () => {
   });
 
   it("GA-16 filtro per data di modifica: paginazione e risultato vuoto", async () => {
-    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
-    h.net.on("GET", children(PDF), zList([
-      annotation("ANNQQQQ2", "1", { dateModified: "2026-12-20T10:00:00Z" }),
-      annotation("ANNQQQQ3", "2", { dateModified: "2026-12-21T18:32:14Z" }),
-      annotation("ANNQQQQ4", "3", { dateModified: "2026-12-22T04:13:21Z" }),
-    ]));
-    const get = async (args: Record<string, unknown>) => (await h.call("get_annotations", { item_key: PDF, ...args })).json;
-    const keys = (j: { annotations: Array<{ key: string }> }) => j.annotations.map((a) => a.key);
+    serveDated();
     const q = await get({ modified_since: "2026-12-20T10:00:00Z", limit: 1 });
     expect(q).toMatchObject({ total_annotations: 3, truncated: true, next_start: 1 });
     expect(keys(q)).toEqual(["ANNQQQQ2"]);
@@ -279,27 +284,34 @@ describe("get_annotations (MCP)", () => {
   });
 
   it("GA-18 validazione di modified_since: rifiuta numero, stringa vuota e timestamp senza Z/offset; accetta data sola, Z e offset", async () => {
+    serveDated();
+    for (const value of [12, "12", "", "2026-12-20T10:00:00"]) {
+      expectValidationError(await call({ modified_since: value }), "modified_since");
+    }
+    for (const value of ["2026-12-21", "2026-12-21T10:00:00Z", "2026-12-21T10:00Z", "2026-12-21T10:00:00.000Z"]) {
+      expect(keys(await get({ modified_since: value }))).toEqual(["ANNQQQQ3", "ANNQQQQ4"]);
+    }
+    expect(keys(await get({ modified_since: "2026-12-21T15:00:00-05:00" }))).toEqual(["ANNQQQQ4"]);
+  });
+
+  it("GA-19 modified_since con una data che non esiste: errore, non il giorno dopo", async () => {
+    for (const value of ["2026-02-30", "2026-02-29T10:00:00Z", "2026-13-01", "2026-12-21T25:00:00Z"]) {
+      expectValidationError(await h.call("get_annotations", { item_key: PDF, modified_since: value }), "modified_since");
+    }
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), zList([annotation("ANNQQQQ2", "1", { dateModified: "2028-02-29T10:00:00Z" })]));
+    const leap = await h.call("get_annotations", { item_key: PDF, modified_since: "2028-02-29" });
+    expect(leap.json.total_annotations).toBe(1);
+  });
+
+  it("GA-20 modified_since: escluse le annotazioni senza dateModified, che senza filtro ci sono", async () => {
     h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
     h.net.on("GET", children(PDF), zList([
-      annotation("ANNQQQQ2", "1", { dateModified: "2026-12-20T10:00:00Z" }),
+      annotation("ANNQQQQ2", "1"),
       annotation("ANNQQQQ3", "2", { dateModified: "2026-12-21T18:32:14Z" }),
-      annotation("ANNQQQQ4", "3", { dateModified: "2026-12-22T04:13:21Z" }),
     ]));
-    const call = async (args: Record<string, unknown>) => await h.call("get_annotations", { item_key: PDF, ...args });
-    const get = async (args: Record<string, unknown>) => (await call(args)).json;
-    const keys = (j: { annotations: Array<{ key: string }> }) => j.annotations.map((a) => a.key);
-
-    const num = await call({ modified_since: "12" });
-    expectValidationError(num, "modified_since");
-    const empty = await call({ modified_since: "" });
-    expectValidationError(empty, "modified_since");
-    const noOff = await call({ modified_since: "2026-12-20T10:00:00" });
-    expectValidationError(noOff, "modified_since");
-    const bareDate = await get({ modified_since: "2026-12-21" });
-    expect(keys(bareDate)).toEqual(["ANNQQQQ3", "ANNQQQQ4"]);
-    const withZ = await get({ modified_since: "2026-12-21T10:00:00Z" });
-    expect(keys(withZ)).toEqual(["ANNQQQQ3", "ANNQQQQ4"]);
-    const withOff = await get({ modified_since: "2026-12-21T15:00:00-05:00" });
-    expect(keys(withOff)).toEqual(["ANNQQQQ4"]);
+    const filtered = await h.call("get_annotations", { item_key: PDF, modified_since: "2000-01-01" });
+    expect(filtered.json.annotations.map((a: { key: string }) => a.key)).toEqual(["ANNQQQQ3"]);
+    expect((await h.call("get_annotations", { item_key: PDF })).json.total_annotations).toBe(2);
   });
 });

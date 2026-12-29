@@ -2,7 +2,7 @@ import { z } from "zod";
 import { zoteroKey } from "../utils/zotero-keys.js";
 import { ZoteroApiInterface } from "../types/zotero-types.js";
 import { formatJsonResult, formatEmptyResult } from "../utils/error-formatter.js";
-import { formatCreators } from "../utils/item-formatter.js";
+import { formatCreators, formatTags } from "../utils/item-formatter.js";
 import { fetchItemsByKeys } from "../utils/pagination.js";
 import { resolveLibrary, libraryArgsSchema } from "../utils/library-context.js";
 import { ITEM_KEY_HINT } from "../utils/error-hints.js";
@@ -10,7 +10,7 @@ import { ITEM_KEY_HINT } from "../utils/error-hints.js";
 export const toolConfig = {
   name: "get_items_details",
   description:
-    "Get metadata for multiple Zotero items in a single call. Accepts an array of item keys and returns a map of key → metadata. Use this instead of one call per item. Returns all type-specific fields (e.g. bookTitle for bookSection, proceedingsTitle for conferencePaper, university for thesis). Each entry also carries its current `version`: pass it to update_item to edit the item safely (update_item rejects a stale version). Set include_abstract to include abstracts (excluded by default to keep responses lightweight). The item's own tags are not returned (get_collection_items lists them). The annotations on its PDF are separate items with their own tags: use get_annotations with the document's key for those. Keys not found in the library are listed in not_found (present only when some are missing).",
+    "Get metadata for multiple Zotero items in a single call. Accepts an array of item keys and returns a map of key → metadata. Use this instead of one call per item. Returns all type-specific fields (e.g. bookTitle for bookSection, proceedingsTitle for conferencePaper, university for thesis). Each entry also carries its current `version`: pass it to update_item to edit the item safely (update_item rejects a stale version). Set include_abstract to include abstracts (excluded by default to keep responses lightweight). Set include_tags to include each document's own tags (excluded by default). Annotations on a document's PDF are separate items with their own tags: neither they nor their tags are ever part of the document's entry, use get_annotations with the document's key for those. Keys not found in the library are listed in not_found (present only when some are missing).",
   inputSchema: {
     item_keys: z
       .array(zoteroKey())
@@ -24,6 +24,13 @@ export const toolConfig = {
       .default(false)
       .describe(
         "Include abstractNote in the response. Default false to keep responses lightweight."
+      ),
+    include_tags: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe(
+        "Include `tags`, the tags of the document itself as an array of names ([] if it has none), not those of its annotations (see get_annotations). Default false: imported items can carry many automatic keywords."
       ),
     ...libraryArgsSchema,
   },
@@ -45,7 +52,7 @@ export async function handleGetItemsDetails(
 ): Promise<{ content: Array<{ type: "text"; text: string }> }> {
   // item_keys is validated with .min(1), so an empty array is a schema error (-32602) before we get here,
   // consistent with delete_items/add_items.
-  const { item_keys, include_abstract, library_type, library_id } = GetItemsDetailsSchema.parse(args);
+  const { item_keys, include_abstract, include_tags, library_type, library_id } = GetItemsDetailsSchema.parse(args);
   const { type: libraryType, id: libraryId } = resolveLibrary({ library_type, library_id }, userId);
 
   const { items } = await fetchItemsByKeys(
@@ -92,6 +99,10 @@ export async function handleGetItemsDetails(
 
     if (include_abstract && item.abstractNote) {
       entry.abstractNote = item.abstractNote;
+    }
+
+    if (include_tags) {
+      entry.tags = formatTags(item.tags);
     }
 
     result[key] = entry;

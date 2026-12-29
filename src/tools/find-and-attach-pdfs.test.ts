@@ -137,7 +137,7 @@ describe("find_and_attach_pdfs handler", () => {
     // Batch metadata fetch
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [itemWithDoi] });
     // Children check (skip_if_attachment_exists=true by default)
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
 
     const result = await handleToolCall(
       "find_and_attach_pdfs",
@@ -180,7 +180,7 @@ describe("find_and_attach_pdfs handler", () => {
 
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [itemWithDoi] });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [pdfChild] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [pdfChild], getTotalResults: () => 1 });
 
     const result = await handleToolCall(
       "find_and_attach_pdfs",
@@ -213,7 +213,7 @@ describe("find_and_attach_pdfs handler", () => {
     const itemWithDoi = { ...fullItemFixture, DOI: "10.1234/test" };
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [itemWithDoi] });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
 
     const result = await handleToolCall(
       "find_and_attach_pdfs",
@@ -246,7 +246,7 @@ describe("find_and_attach_pdfs handler", () => {
     const itemWithDoi = { ...fullItemFixture, DOI: "10.1234/closed" };
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [itemWithDoi] });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
 
     const result = await handleToolCall(
       "find_and_attach_pdfs",
@@ -323,7 +323,7 @@ describe("find_and_attach_pdfs handler", () => {
     const itemWithDoi = { ...fullItemFixture, DOI: "10.1126/science.abb4808" };
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [itemWithDoi] });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
 
     const result = await handleToolCall(
       "find_and_attach_pdfs",
@@ -384,8 +384,8 @@ describe("find_and_attach_pdfs handler", () => {
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [item1, item2] });
     // Children checks (skip_if_attachment_exists=true)
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
 
     const result = await handleToolCall(
       "find_and_attach_pdfs",
@@ -434,7 +434,7 @@ describe("find_and_attach_pdfs handler", () => {
     const itemWithDoi = { ...fullItemFixture, DOI: "10.1234/test" };
     const { mock, getStub } = createZoteroApiMock([]);
     getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [itemWithDoi] });
-    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [] });
+    getStub.mockResolvedValueOnce({ getVersion: () => 1, getData: () => [], getTotalResults: () => 0 });
 
     const result = await handleToolCall(
       "find_and_attach_pdfs",

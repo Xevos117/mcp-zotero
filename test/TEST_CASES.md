@@ -64,7 +64,7 @@ test normali. Non restano `it.fails` nella suite.
 ## search_library (`test/tools/search-library.test.ts`)
 | ID | Scenario | Atteso |
 |---|---|---|
-| SL-01 | query | GET /items `q`, sort=dateAdded, direction=desc, limit=25, API key; lista formattata con dateAdded |
+| SL-01 | query | GET /items/top `q`, sort=dateAdded, direction=desc, limit=25, API key; `total_items` e `items` formattati con dateAdded |
 | SL-02 | senza query | nessun `q` |
 | SL-03 | query di soli spazi / con spazi | trattata come nessuna query: elenca gli item (nessun errore), `q` omesso; query con spazi trimmata |
 | SL-04 | limit 500 | limit=100 |
@@ -78,6 +78,11 @@ test normali. Non restano `it.fails` nella suite.
 | SL-14 | creator istituzionale (solo `name`) | nella stringa `authors` (prima: "No authors listed", trovato dall'agente smoke; corretto nel livello 3b) |
 | SL-15 | 403 con corpo "Invalid key" | `details` "Invalid key"; `hint`: riprovare non serve, pagina zotero.org/settings/keys, ZOTERO_API_KEY nelle impostazioni del server, riavvio del client; nessuna chiave né URL dell'API nel testo |
 | SL-16 | 429 con Retry-After: 12 | `retry_after_s` 12, `hint` "Wait 12 s and retry once…" |
+| SL-17 | `include_children` true / false / non booleano | GET /items con i figli e il loro `parentItem` / GET /items/top / isError di validazione |
+| SL-18 | 5 voci, `limit: 2` / `start` oltre la fine | `total_items` sempre 5, `truncated` e `next_start` fino all'ultima pagina, nessun doppione / "No items from this start" col totale |
+| SL-19 | `tags` con spazi, `&`, trattino iniziale | un solo parametro `tag`, valori in OR; escape del trattino solo all'inizio del valore |
+| SL-20 | `tags` senza risultati | `available_tags`: i simili, altrimenti i più usati; al massimo 3 letture; se falliscono, risultato vuoto senza `available_tags` |
+| SL-21 | `full_text` con e senza `query` | `qmode=everything` / isError, nessuna chiamata HTTP |
 
 ## get_collections (`get-collections.test.ts`)
 | ID | Scenario | Atteso |
@@ -111,6 +116,7 @@ test normali. Non restano `it.fails` nella suite.
 |---|---|---|
 | GID-01 | 2 chiavi | una sola GET `itemKey=A,B`; mappa chiave → campi specifici del tipo |
 | GID-02 | abstract | escluso di default, incluso con include_abstract |
+| GID-18 | `include_tags` | tag del documento come nomi, `[]` se assenti; esclusi di default, nessun altro campo cambia; non booleano → isError |
 | GID-03 | campi strutturali/vuoti | omessi |
 | GID-04/05 | `[]` / nessun item | **errore di validazione dello schema** (`-32602`, `min 1`, come delete_items/add_items; nessuna chiamata HTTP) / risultato vuoto con le chiavi richieste e suggestion |
 | GID-06 | chiavi in parte inesistenti (anche ripetute) | voci trovate più `not_found` con le mancanti (senza doppioni), senza isError |
@@ -128,6 +134,7 @@ test normali. Non restano `it.fails` nella suite.
 |---|---|---|
 | GIF-01 | item padre | item → children → /fulltext con API key; text/characters/pages |
 | GIF-02 | chiave di un allegato PDF | nessuna richiesta children |
+| GIF-24 | PDF dopo più di 100 note | trovato: i figli si leggono tutti (prima solo i primi 25) |
 | GIF-03/04/05 | max_characters 100 / 0 / default | troncato / nessun limite / 50000 |
 | GIF-06 | figli misti | primo PDF (ignora HTML e note) |
 | GIF-07 | unicode | characters = lunghezza della stringa JS |
@@ -157,7 +164,7 @@ test normali. Non restano `it.fails` nella suite.
 | GA-07 | chiave di un'annotazione o di una nota | isError con `parent_item`, se c'è |
 | GA-08/09 | 404 / altri errori Zotero | "Item not found" / errore strutturato |
 | GA-10 | item_key mancante / libreria di gruppo | isError di validazione / path `/groups/<id>` |
-| GA-11 | filtro `tags` | almeno uno, maiuscole ignorate, prima della paginazione; nessuna corrispondenza → `available_tags`; `[]` e limit 201 rifiutati |
+| GA-11 | filtro `tags` | almeno uno, maiuscole e accenti ignorati, prima della paginazione; nessuna corrispondenza → `available_tags`; `[]` e limit 201 rifiutati |
 | GA-12 | gruppo senza annotationAuthorName | `author` da `meta.createdByUser`; `date_modified`; ordine di lettura di uno snapshot |
 | GA-13 | evidenziazioni lunghe | la pagina si ferma a circa 40.000 caratteri (almeno una annotazione), `next_start` riprende senza salti né doppioni |
 | GA-14 | due file, risposta dal più recente | annotazioni del file aggiunto prima per prime |
@@ -165,6 +172,8 @@ test normali. Non restano `it.fails` nella suite.
 | GA-16 | filtro `modified_since` + paginazione | solo le annotazioni con dateModified >= timestamp (inclusivo); limit e start paginano sul filtro; nessuna corrispondenza → vuoto con eco di `modified_since` |
 | GA-17 | tags e modified_since combinati, nessuna corrispondenza | messaggio vuoto che menziona entrambi i filtri (non solo la data); eco di item_key, tags e modified_since |
 | GA-18 | validazione formato `modified_since` | rifiuta numero, stringa vuota e timestamp senza Z/offset (errore sul campo); accetta data sola, timestamp con Z e con offset |
+| GA-19 | `modified_since` con una data che non esiste (30 febbraio, mese 13, ora 25) | errore sul campo; il 29 febbraio di un anno bisestile è accettato |
+| GA-20 | annotazioni senza `dateModified` con `modified_since` attivo | escluse; senza filtro ci sono |
 
 ## get_user_id (`get-user-id.test.ts`)
 | ID | Scenario | Atteso |
@@ -413,6 +422,7 @@ Nota: le chiavi `item_keys` sono deduplicate (ordine di prima comparsa) prima di
 | FA-27 | URL senza .pdf con Content-Disposition | filename dall'header |
 | FA-28 | solo landing page dell'editore | landing_page_only, il motivo nomina l'editore |
 | FA-29 | stesso scenario della pipeline condivisa | campi per PDF identici a `attachOpenAccessPdf` chiamata direttamente |
+| FA-31 | PDF esistente dopo più di 25 note | skipped, nessun secondo PDF |
 | FA-30 | chiave malformata | errore di validazione, nessuna richiesta |
 
 ## find_duplicates (`find-duplicates.test.ts`)
@@ -913,12 +923,12 @@ gruppo `mzt-test…` quando è verificata (riga "pulizia avanzi gruppo"), perch�
 | File | Casi |
 |---|---|
 | `get-user-id` | LIVE-GUI-01 libreria della chiave; 02 senza arguments / argomenti in più; 03 21 tool |
-| `search-library` | LIVE-SL-01 query sul titolo → solo quella voce; 02 sort title asc sul prefisso della run; 03 5 sort × 2 direzioni; 04 limit 500 → min(100, totale); 05 dateAdded desc ordinato; 06 nessun risultato senza isError; 07 argomenti non validi; 08 override utente, gruppo senza id, gruppo inesistente |
+| `search-library` | LIVE-SL-01 query sul titolo → solo quella voce; 02 sort title asc sul prefisso della run; 03 5 sort × 2 direzioni; 04 limit 500 → min(100, totale); 05 dateAdded desc ordinato; 06 nessun risultato senza isError; 07 argomenti non validi; 08 override utente, gruppo senza id, gruppo inesistente; 09 parola solo nei figli → il documento, con `include_children` i figli; 10 filtro `tags`, pagine, tag simili; 11 `full_text` |
 | `get-collections` | LIVE-GC-01 collezione e sottocollezione con genitore; 02 include_trashed; 03 override e tipo sbagliato |
 | `get-collection-items` | LIVE-GCI-01 collezione con 3 voci note + inclusione delle fixture; 02 sottocollezione; 03 105 voci (paginazione >100); 04 allegato standalone escluso/incluso; 05 vuota; 06 inesistente / chiave mancante; 07 override |
-| `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota |
-| `get-item-fulltext` | LIVE-GIF-01 PDF importato → testo; 02 max_characters; 03 chiave dell'allegato; 04 webpage; 05 URL senza allegati; 06 nessun PDF; 07 inesistente / max_characters non numerico; 08 solo un link a un PDF → guida al link (LIVE-STALE-3) |
-| `get-annotations` | LIVE-GA-01 dal documento: 3 annotazioni create via API fuori ordine → ordinate, con i propri tag; 02 dalla chiave del PDF; 03 voce senza allegati, chiave di un'annotazione, chiave inesistente; 04 filtro e paginazione; 05 autore in un gruppo; 06 file nel cestino; 07 i sei tipi creati nel lettore di Zotero desktop. `date_modified` sempre presente. Il documento ha anche un .docx e un .png |
+| `get-items-details` | LIVE-GID-01 campi per tipo e creators; 02 include_abstract; 03 105 chiavi; 04 sconosciute / miste (trovate più `not_found`); 05 override, lista vuota; 06 include_tags |
+| `get-item-fulltext` | LIVE-GIF-01 PDF importato → testo; 02 max_characters; 03 chiave dell'allegato; 04 webpage; 05 URL senza allegati; 06 nessun PDF; 07 inesistente / max_characters non numerico; 09 PDF dopo 30 note; 08 solo un link a un PDF → guida al link (LIVE-STALE-3) |
+| `get-annotations` | LIVE-GA-01 dal documento: 3 annotazioni create via API fuori ordine → ordinate, con i propri tag; 02 dalla chiave del PDF; 03 voce senza allegati, chiave di un'annotazione, chiave inesistente; 04 filtro e paginazione; 05 autore in un gruppo; 06 file nel cestino; 07 i sei tipi creati nel lettore di Zotero desktop; 08 `modified_since` dopo una modifica vera. `date_modified` sempre presente. Il documento ha anche un .docx e un .png |
 | `create-collection` | LIVE-CC-01 primo livello; 02 sottocollezione; 03 nome ripulito + override; 04 nome vuoto; 05 genitore inesistente leggibile |
 | `add-items` | LIVE-AI-01 8 tipi con collezione e tag, campi verificati via API; 02 55 voci in due POST; 03 tipo/campo/creatorType non validi, lista vuota; 04 collezione inesistente leggibile |
 | `add-items-by-doi` (soft) | LIVE-AID-01 metadati Crossref, nessun allegato; 02 DOI inesistente; 03 parziale; 04 forma URL `https://doi.org/…` risolta da doi.org, campo DOI senza prefisso; 05 DOI OA → PDF allegato; 06 lista vuota |
@@ -1283,8 +1293,7 @@ Indagate una per una su `main` @ 5a0f772.
 - Le fixture usano chiavi nel formato reale di Zotero (8 caratteri da `23456789ABCDEFGHIJKLMNPQRSTUVWXYZ`): chiavi con 0/1/O o
   più corte vengono rifiutate prima di qualsiasi richiesta.
 - Attriti segnalati dall'agente smoke, lasciati come sono (comportamento attuale, non bug): `get_collection_items`
-  riporta in `total_items` anche allegati e note nascosti di default (`returned_items` può essere minore); gli
-  allegati linked_url compaiono come risultati di primo livello in `search_library` (che non usa `/items/top`); i PDF
+  riporta in `total_items` anche allegati e note nascosti di default (`returned_items` può essere minore); i PDF
   allegati da `add_items_by_doi`/`find_and_attach_pdfs` non ricevono i `tags` del genitore (la pulizia dal vivo li
   trova come figli di una voce della run).
 - Il fake segue il comportamento osservato nel test dal vivo del 2026-10-10 (itemKey, 404 delle collezioni,

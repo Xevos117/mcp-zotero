@@ -32,6 +32,14 @@ describe.skipIf(!live.enabled)("get_item_fulltext (live)", () => {
     expect(r.json.text).toContain(FIXTURE_PDF_TEXT);
   });
 
+  it("LIVE-GIF-09 PDF caricato prima di 30 note (ultimo della lista) → trovato", async () => {
+    const [doc] = await createItems([{ itemType: "book", title: title("Many notes") }]);
+    await createItems([{ itemType: "attachment", parentItem: doc, linkMode: "linked_url", title: title("Old PDF"), url: "https://example.org/mzt-old.pdf", contentType: "application/pdf" }]);
+    await createItems(Array.from({ length: 30 }, (_, i) => ({ itemType: "note", parentItem: doc, note: `mzt note ${i}` })));
+    const r = await s.call("get_item_fulltext", { item_key: doc });
+    expect(r.json.url).toBe("https://example.org/mzt-old.pdf");
+  });
+
   it("LIVE-GIF-02 max_characters 10 → testo troncato", async () => {
     const r = await s.call("get_item_fulltext", { item_key: parent, max_characters: 10 });
     expect(r.json.text.length).toBeLessThanOrEqual(10);

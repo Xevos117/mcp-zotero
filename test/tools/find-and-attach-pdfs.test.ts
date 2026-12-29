@@ -45,7 +45,7 @@ function library(h: Harness, items: ZItem[], children: Record<string, ZItem[]> =
   h.net.on("GET", ITEMS, zLibraryQuery(items));
   h.net.on("GET", CHILDREN, (req) => {
     const key = req.url.pathname.split("/")[4];
-    return zList(children[key] ?? []);
+    return zLibraryQuery(children[key] ?? [])(req);
   });
   h.net.on("POST", ITEMS, zWrite());
 }
@@ -212,6 +212,14 @@ describe("find_and_attach_pdfs (MCP)", () => {
     const out = await h.call("find_and_attach_pdfs", { item_keys: ["AAAARRRR"] });
     expect(out.json.results[0]).toMatchObject({ status: "skipped" });
     expect(out.json.skipped).toBe(1);
+    expect(h.net.toHost(UNPAYWALL_HOST)).toHaveLength(0);
+  });
+
+  it("FA-31 PDF esistente dopo più di 25 note → skipped, nessun secondo PDF", async () => {
+    const notes = Array.from({ length: 30 }, (_, i) => ({ key: `N${i}`, itemType: "note", parentItem: "AAAARRRR", note: "x" }));
+    library(h, [article("AAAARRRR")], { AAAARRRR: [...notes, pdfAttachment("ATTQQQQR", "AAAARRRR")] });
+    const out = await h.call("find_and_attach_pdfs", { item_keys: ["AAAARRRR"] });
+    expect(out.json.results[0].status).toBe("skipped");
     expect(h.net.toHost(UNPAYWALL_HOST)).toHaveLength(0);
   });
 

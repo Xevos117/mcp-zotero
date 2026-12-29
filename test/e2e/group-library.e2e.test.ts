@@ -67,11 +67,12 @@ describe("e2e: libreria di gruppo (ZOTERO_LIBRARY_TYPE=group, ZOTERO_LIBRARY_ID=
 
   it("E2E-G02 lettura: search_library, get_collections, get_collection_items, get_items_details", async () => {
     fake.net.on("GET", GITEMS, zLibraryQuery([article("AAAARRRR"), article("BBBB2222")]));
+    fake.net.on("GET", `${GITEMS}/top`, zLibraryQuery([article("AAAARRRR"), article("BBBB2222")]));
     fake.net.on("GET", `${GBASE}/collections`, zList([collection("CPLQQQQR", "Team")]));
     fake.net.on("GET", `${GBASE}/collections/CPLQQQQR/items`, zList([article("AAAARRRR")]));
 
     const search = await call(s, "search_library", { query: "x" });
-    expect(search.json.map((i: { key: string }) => i.key)).toEqual(["AAAARRRR", "BBBB2222"]);
+    expect(search.json.items.map((i: { key: string }) => i.key)).toEqual(["AAAARRRR", "BBBB2222"]);
     expect((await call(s, "get_collections", {})).json.map((c: { key: string }) => c.key)).toEqual(["CPLQQQQR"]);
     expect((await call(s, "get_collection_items", { collectionKey: "CPLQQQQR" })).json).toMatchObject({ total_items: 1 });
     expect((await call(s, "get_items_details", { item_keys: ["BBBB2222"] })).json.BBBB2222).toMatchObject({ title: "Article BBBB2222" });

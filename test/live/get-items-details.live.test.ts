@@ -42,6 +42,12 @@ describe.skipIf(!live.enabled)("get_items_details (live)", () => {
     expect(r.json[live.fixtures.article].abstractNote).toBe("Fixture abstract for the live suite.");
   });
 
+  it("LIVE-GID-06 include_tags → tag del documento; assenti di default", async () => {
+    const item_keys = [live.fixtures.article];
+    expect((await s.call("get_items_details", { item_keys })).json[item_keys[0]]).not.toHaveProperty("tags");
+    expect((await s.call("get_items_details", { item_keys, include_tags: true })).json[item_keys[0]].tags).toEqual([live.runTag]);
+  });
+
   it("LIVE-GID-03 105 chiavi → tutte restituite (blocchi da 50, oltre la pagina massima di 100)", async () => {
     const r = await s.call("get_items_details", { item_keys: live.bulk });
     expect(r.isError).toBe(false);
