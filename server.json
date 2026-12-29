@@ -9,13 +9,13 @@
     "id": "1152178663"
   },
   "websiteUrl": "https://github.com/Xevos117/mcp-zotero#readme",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@xevos117/mcp-zotero",
-      "version": "2.1.1",
+      "version": "2.2.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -48,7 +48,7 @@
         },
         {
           "name": "UNPAYWALL_EMAIL",
-          "description": "Email sent to the Unpaywall API to find open-access PDFs; if unset, OA PDF lookup is skipped",
+          "description": "Email sent to Unpaywall (open-access PDFs, skipped if unset) and Crossref (retraction checks)",
           "format": "string"
         },
         {

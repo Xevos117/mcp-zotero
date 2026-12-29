@@ -170,7 +170,7 @@ async function main() {
   }
 
   mkdirSync(dirname(config.transcript), { recursive: true });
-  writeFileSync(config.transcript, JSON.stringify(messages, null, 2));
+  writeFileSync(config.transcript, transcriptJson(messages));
   if (config.report) {
     mkdirSync(dirname(config.report), { recursive: true });
     writeFileSync(config.report, JSON.stringify(result?.structured_output ?? {}, null, 2));
@@ -185,6 +185,12 @@ async function main() {
     console.log(`::error::${problem}`);
     process.exit(1);
   }
+}
+
+/** The transcript is uploaded as a public artifact: what the run cost stays out of it. */
+export function transcriptJson(messages) {
+  const priced = new Set(["total_cost_usd", "costUSD", "modelUsage", "model_usage_since_last_result"]);
+  return JSON.stringify(messages, (key, value) => (priced.has(key) ? undefined : value), 2);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

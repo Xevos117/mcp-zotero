@@ -88,7 +88,7 @@ Example for a group library:
 ZOTERO_API_KEY=...
 ZOTERO_USER_ID=12345               # optional for groups: used by get_user_id and per-call library_type="user"
 ZOTERO_LIBRARY_TYPE=group
-ZOTERO_LIBRARY_ID=6178978          # the group ID
+ZOTERO_LIBRARY_ID=1234567          # the group ID
 ```
 
 The API key in `ZOTERO_API_KEY` must have access to the target group library — generate or scope keys at https://www.zotero.org/settings/keys.
@@ -126,7 +126,7 @@ This lets a single MCP instance target multiple libraries (e.g., a staging group
   "args": {
     "items": [...],
     "library_type": "group",
-    "library_id": "6178978"
+    "library_id": "1234567"
   }
 }
 ```
@@ -137,7 +137,7 @@ This lets a single MCP instance target multiple libraries (e.g., a staging group
 |---|---|---|
 | `ZOTERO_API_KEY` | Yes | API key for Zotero Web API v3. Create one at [zotero.org/settings/keys](https://www.zotero.org/settings/keys) with library read/write and file access permissions. |
 | `ZOTERO_USER_ID` | Yes | Your Zotero numeric user ID. Retrieve it with `curl -H "Zotero-API-Key: KEY" https://api.zotero.org/keys/current`. |
-| `UNPAYWALL_EMAIL` | No | Email for Unpaywall API requests ([rate-limit policy](https://unpaywall.org/products/api)). Enables OA PDF lookup in `add_items_by_doi` and `find_and_attach_pdfs`. If not set, OA PDF features are silently skipped. |
+| `UNPAYWALL_EMAIL` | No | Email for Unpaywall API requests ([rate-limit policy](https://unpaywall.org/products/api)). Enables OA PDF lookup in `add_items_by_doi` and `find_and_attach_pdfs`; `check_retractions` also sends it to Crossref, as its API asks. If not set, OA PDF features are silently skipped. |
 | `UNSAFE_OPERATIONS` | No | Controls destructive operations (deletion). See [Unsafe Operations](#unsafe-operations) below. Default: `none` (all deletions blocked). |
 
 ### Unsafe Operations

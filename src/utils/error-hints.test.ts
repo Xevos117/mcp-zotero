@@ -57,7 +57,7 @@ describe("describeError", () => {
   });
 
   it("library paths and user/group ids in the error body are masked", () => {
-    expect(describeError(apiError(403, "Key does not have access to /users/13885496/items or group 6178978"))!.details).toBe(
+    expect(describeError(apiError(403, "Key does not have access to /users/1234567/items or group 7654321"))!.details).toBe(
       "Key does not have access to /users/<id>/items or group <id>"
     );
     expect(describeError(apiError(404, "Group groups/777 not found; version 1234"))!.details).toBe("Group groups/<id> not found; version 1234");

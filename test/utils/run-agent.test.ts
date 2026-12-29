@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 // @ts-expect-error plain .mjs script without type declarations
-import { loadConfig, federationConfigured, agentEnv, sdkOptions, outcome } from "../../scripts/run-agent.mjs";
+import { loadConfig, federationConfigured, agentEnv, sdkOptions, outcome, transcriptJson } from "../../scripts/run-agent.mjs";
 
 const config = (path: string) => readFileSync(new URL(`../../.github/agents/${path}`, import.meta.url), "utf8");
 
@@ -60,5 +60,14 @@ describe("run-agent: runner Agent SDK degli agenti CI (RA)", () => {
     expect(outcome({ subtype: "success", is_error: false }, smoke).problem).toBe("a JSON schema was given but the agent returned no structured output");
     expect(outcome({ subtype: "success", is_error: false, structured_output: { summary: "", scenarios: [] } }, smoke)).toEqual({ ok: true, problem: null });
     expect(outcome({ subtype: "success", is_error: false }, {})).toEqual({ ok: true, problem: null });
+  });
+
+  it("la trascrizione, pubblica come artefatto, non contiene il costo; turni e durata restano", () => {
+    const text = transcriptJson([
+      { type: "assistant", message: { content: "ok" } },
+      { type: "result", num_turns: 3, duration_ms: 10, total_cost_usd: 0.5, modelUsage: { m: { costUSD: 0.5 } }, model_usage_since_last_result: { m: { costUSD: 0.5 } } },
+    ]);
+    expect(text).not.toMatch(/cost|modelUsage|model_usage/i);
+    expect(JSON.parse(text)[1]).toEqual({ type: "result", num_turns: 3, duration_ms: 10 });
   });
 });
