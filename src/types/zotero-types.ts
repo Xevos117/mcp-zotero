@@ -125,6 +125,7 @@ export interface ZoteroApiInterface {
   items(key?: string): ZoteroApiInterface;
   children(): ZoteroApiInterface;
   top(): ZoteroApiInterface;
+  tags(): ZoteroApiInterface;
   trash(): ZoteroApiInterface;
   version(version: number): ZoteroApiInterface;
   get(config?: Record<string, unknown>): Promise<ZoteroResponse>;

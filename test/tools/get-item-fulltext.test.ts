@@ -9,7 +9,7 @@ import {
   carriesApiKey,
 } from "../helpers/mcp-harness.js";
 import { jsonResponse, networkError, statusResponse } from "../helpers/fake-net.js";
-import { ZBASE, zList, zSingle, zError, article, pdfAttachment } from "../helpers/zotero-fake.js";
+import { ZBASE, zLibraryQuery, zList, zSingle, zError, article, pdfAttachment } from "../helpers/zotero-fake.js";
 
 const PARENT = `${ZBASE}/items/PARQQQQR`;
 const CHILDREN = `${ZBASE}/items/PARQQQQR/children`;
@@ -50,6 +50,15 @@ describe("get_item_fulltext (MCP)", () => {
     ]);
     const ft = h.net.requests("GET", FULLTEXT)[0];
     expect(carriesApiKey(ft.headers)).toBe(true);
+  });
+
+  it("GIF-24 PDF dopo più di 100 note: trovato lo stesso", async () => {
+    withParentAndPdf(h);
+    const notes = Array.from({ length: 130 }, (_, i) => ({ key: `N${i}`, itemType: "note", parentItem: "PARQQQQR", note: "x" }));
+    h.net.on("GET", CHILDREN, zLibraryQuery([...notes, pdfAttachment("ATTQQQQR", "PARQQQQR")]));
+    const out = await h.call("get_item_fulltext", { item_key: "PARQQQQR" });
+    expect(out.isError).toBe(false);
+    expect(out.json.attachment_key).toBe("ATTQQQQR");
   });
 
   it("GIF-02 chiave di un allegato PDF: nessuna richiesta children", async () => {

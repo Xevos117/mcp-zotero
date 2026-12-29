@@ -4,7 +4,7 @@
     {
       "id": "T-search",
       "files": ["src/tools/search-library.ts"],
-      "scenario": "search_library without query, each sort with limit: 3, direction asc/desc; an empty query result is a message, not an error"
+      "scenario": "search_library without query, each sort with limit: 3, direction asc/desc; tags with the run tag, limit 1 and then start = next_start; tags with an unknown tag gives available_tags; full_text with a word from the text of the run PDF; an empty query result is a message, not an error; no result has a parentItem unless include_children is true, which also lists the child attachments of the run"
     },
     {
       "id": "T-collections",
@@ -19,7 +19,7 @@
     {
       "id": "T-details",
       "files": ["src/tools/get-items-details.ts", "src/utils/item-formatter.ts"],
-      "scenario": "include_abstract: true; an unknown key mixed with known keys: the key → metadata map plus a not_found array, without isError; only unknown keys: an empty result (\"No items found for the given keys\"), without isError"
+      "scenario": "include_abstract: true; include_tags: true gives each item its own tags (the run tag among them), without it no tags field; an unknown key mixed with known keys: the key → metadata map plus a not_found array, without isError; only unknown keys: an empty result (\"No items found for the given keys\"), without isError"
     },
     {
       "id": "T-fulltext",
@@ -54,7 +54,7 @@
     {
       "id": "T-annotations",
       "files": ["src/tools/get-annotations.ts", "src/utils/attachments.ts"],
-      "scenario": "no tool creates annotations, so only the negative paths (the live suite covers real ones): get_annotations on a run book without attachments returns the message \"No annotations found for this item\" without isError, on a PDF attachment of the run the same with a suggestion about syncing, and on ZZZZZZZZ an isError \"Item not found in this library\""
+      "scenario": "no tool creates annotations, so only the negative paths (the live suite covers real ones): get_annotations on a run book without attachments returns the message \"No annotations found for this item\" without isError, on a PDF attachment of the run the same with a suggestion about syncing, and on ZZZZZZZZ an isError \"Item not found in this library\"; modified_since 2026-02-30 is a schema error that names the accepted formats, a valid date gives the same message as without it"
     },
     {
       "id": "T-link",

@@ -184,7 +184,7 @@ export function describeError(err: unknown): DescribedError | undefined {
     return {
       error: err.message,
       hint:
-        "Retry once. A write that timed out may still have been saved: check with search_library before repeating it, to avoid duplicates. " +
+        "Retry once. A write that timed out may still have been saved: check with search_library before repeating it (include_children: true for a note or an attachment), to avoid duplicates. " +
         "If it keeps timing out, tell the user to check the network connection of the machine running this server.",
     };
   }

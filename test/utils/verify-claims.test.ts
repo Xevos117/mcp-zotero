@@ -197,9 +197,9 @@ function edgeCalls(): Call[] {
     ["add_items", { items: [] }, "MCP error -32602: Input validation error: too small", true],
     ["get_items_details", { item_keys: [] }, "MCP error -32602: Input validation error: too small", true],
     ["get_items_details", { item_keys: ["   "] }, "MCP error -32602: Input validation error: invalid key", true],
-    ["search_library", { query: "   ", limit: 1 }, [{ title: "a", key: "ITEM2222" }]],
-    ["search_library", { query: "mzt-x", limit: 1 }, [{ title: "a", key: "ITEM2222" }]],
-    ["search_library", { query: "mzt-x", limit: 100 }, [{ title: "a", key: "ITEM2222" }]],
+    ["search_library", { query: "   ", limit: 1 }, { total_items: 1, items: [{ title: "a", key: "ITEM2222" }] }],
+    ["search_library", { query: "mzt-x", limit: 1 }, { total_items: 1, items: [{ title: "a", key: "ITEM2222" }] }],
+    ["search_library", { query: "mzt-x", limit: 100 }, { total_items: 1, items: [{ title: "a", key: "ITEM2222" }] }],
     ["search_library", { query: "mzt-x", limit: 101 }, { message: "No results found" }],
   ];
 }
@@ -216,7 +216,7 @@ describe("verify-claims: casi limite fissi F9/F10 dalla trascrizione (VC-05)", (
     ["documento senza zcite non provato con inject.js", (c) => c.filter((_, i) => i !== 5), /no inject\.js run on a document without <zcite>/],
     ["delete_items con 51 chiavi accettato", (c) => c.map((x, i) => (i === 8 ? [x[0], x[1], { deleted_keys: [], not_found: ["ZZZZZZZZ"] }] : x)), /51 fake keys \(max\+1\): accepted/],
     ["delete_items con 50 chiavi rifiutato dalla validazione", (c) => c.map((x, i) => (i === 7 ? [x[0], x[1], "MCP error -32602: too big", true] : x)), /50 fake keys \(max\): rejected by validation/],
-    ["search_library limit 101 restituisce più di 100 voci", (c) => c.map((x, i) => (i === 15 ? [x[0], x[1], Array(101).fill({ key: "ITEM2222" })] : x)), /limit 101 \(max\+1\): 101 results/],
+    ["search_library limit 101 restituisce più di 100 voci", (c) => c.map((x, i) => (i === 15 ? [x[0], x[1], { total_items: 101, items: Array(101).fill({ key: "ITEM2222" }) }] : x)), /limit 101 \(max\+1\): 101 results/],
     ["caso F10 mancante", (c) => c.filter((x) => x[0] !== "add_items"), /F10: add_items with items \[\] not called/],
   ])("VC-05b %s → problema", (_label, mutate, re) => {
     expect(edgeCaseProblems(transcriptOf(mutate(edgeCalls()))).join("\n")).toMatch(re);

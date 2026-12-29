@@ -24,6 +24,8 @@ decide that, and you never merge.
 - `npm install`/`npm update`/`npm ci` always with `--ignore-scripts` (also enforced by
   `NPM_CONFIG_IGNORE_SCRIPTS=true`; the native binaries of TypeScript 7 and rolldown/vitest come as
   optionalDependencies and need no install scripts).
+- npm ignores releases younger than 7 days (`NPM_CONFIG_MIN_RELEASE_AGE=7`), because the gate rejects them: the
+  versions shown by `npm outdated` are already old enough. Never ask for a newer one, even to fix a vulnerability.
 - Run commands exactly as written here, one per call, without `timeout`, `&&`, pipes or redirections:
   only `npm outdated|view|audit|update|install|ci|run …` and `git status|diff|log …` are allowed.
 - Every command runs through the Bash tool, which bounds it; give long commands (`npm ci`, tests) a
@@ -63,12 +65,14 @@ migration notes, changed defaults.
    those APIs `src/` uses.
 3. **Update.** Two modes; the lockfile must change no more than the mode needs, because the merge gate
    accepts a PR only if **every** changed lockfile entry (direct or transitive) is a patch:
-   - **Patch only** (every direct update is a patch, and `npm audit --json` reports no vulnerability): install
+   A vulnerability counts only if `npm audit --json` gives it a fix without a major: `fixAvailable` is `true`, or an
+   object with `isSemVerMajor: false`. The others (e.g. those under `@anthropic-ai/mcpb`) are only listed in the PR text.
+   - **Patch only** (every direct update is a patch, and no vulnerability counts): install
      each one on its own, exactly, without `npm update` (which also refreshes transitive dependencies, often by
      minor or major versions):
      `npm install --save[-dev] --ignore-scripts <name>@^<new patch version>` (the `^` keeps the range style of
      `package.json`). This PR can be merged automatically.
-   - **Full** (at least one direct minor update, or `npm audit` reports a vulnerability): `npm update --save
+   - **Full** (at least one direct minor update, or a vulnerability counts): `npm update --save
      --ignore-scripts`, then install any wanted minor still missing explicitly
      (`npm install --save[-dev] --ignore-scripts <name>@^<version>`). This PR is always left to the owner.
    Then compare the lockfile with `git diff --stat package-lock.json` and `git diff package-lock.json`, and

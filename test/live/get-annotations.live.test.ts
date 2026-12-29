@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { readFileSync } from "node:fs";
-import { live, startLive, LiveServer, createItems, storedFile, title, trackItems, web, FAKE_KEY } from "./helpers/live.js";
+import { live, startLive, LiveServer, createItems, storedFile, title, trackItems, rawItem, web, FAKE_KEY } from "./helpers/live.js";
 
 /** Annotazioni vere create via Web API su un PDF importato dalla run, fuori ordine e con tag propri. */
 describe.skipIf(!live.enabled)("get_annotations (live)", () => {
@@ -106,6 +106,32 @@ describe.skipIf(!live.enabled)("get_annotations (live)", () => {
     const last = r.json.annotations[5];
     expect(last).toMatchObject({ text: made[5].annotationText, comment: "why?", page: "1" });
     expect(last.tags).toContain("question");
+  });
+
+  it("LIVE-GA-08 modified_since: solo l'annotazione cambiata dopo le altre; nel futuro → vuoto; data inesistente → errore", async () => {
+    const [doc] = await createItems([{ itemType: "book", title: title("modified since") }]);
+    const [pdf] = await createItems([storedFile(doc, "m.pdf")]);
+    const [changed, untouched] = await createItems([
+      { ...highlight(0, "changed"), parentItem: pdf },
+      { ...highlight(1, "untouched"), parentItem: pdf },
+    ]);
+    // le date di Zotero hanno la precisione del secondo
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    const { version } = (await rawItem(changed))!;
+    const patched = await web().request("PATCH", `items/${changed}`, { annotationComment: "new" }, { "If-Unmodified-Since-Version": String(version) });
+    expect(patched.status).toBe(204);
+
+    const all = (await s.call("get_annotations", { item_key: doc })).json.annotations;
+    const date = (key: string) => all.find((a: { key: string }) => a.key === key).date_modified;
+    expect(Date.parse(date(changed))).toBeGreaterThan(Date.parse(date(untouched)));
+
+    const since = await s.call("get_annotations", { item_key: doc, modified_since: date(changed) });
+    expect(since.json.total_annotations).toBe(1);
+    expect(since.json.annotations[0]).toMatchObject({ key: changed, comment: "new" });
+    const future = await s.call("get_annotations", { item_key: doc, modified_since: "2999-01-01" });
+    expect(future.isError).toBe(false);
+    expect(future.json.message).toBe("No annotations modified since this date");
+    expect((await s.call("get_annotations", { item_key: doc, modified_since: "2026-02-30" })).isError).toBe(true);
   });
 
   it.skipIf(!live.groupId)("LIVE-GA-05 gruppo: l'annotazione ha l'autore anche senza annotationAuthorName", async () => {

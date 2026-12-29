@@ -7,14 +7,28 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - **New `get_annotations` tool** (issue #83, suggested by @sjlian014): returns the annotations made in Zotero on an item's attachments, in reading order, each with its key, type, highlighted text, comment, color, page, date of the last change and its own tags. Pass the document (every PDF, EPUB and snapshot is read) or a single attachment: no annotation keys needed. `tags` keeps only the annotations with at least one of the given tags; at most 100 are returned per call (`limit`, up to 200), fewer when their text is long, then `truncated` and `next_start` tell how to continue. In group libraries each annotation also has its author. Read-only.
-- **`modified_since` filter in `get_annotations`**: keep only the annotations modified at or after a UTC timestamp (ISO 8601; a bare date counts as midnight UTC). Combines with `tags` and with the existing pagination. Annotations without a modification date are excluded while the filter is active; an invalid timestamp returns a structured error with a formatting hint.
+- **`modified_since` filter in `get_annotations`** (by @sjlian014): keep only the annotations modified at or after a UTC timestamp (ISO 8601; a bare date counts as midnight UTC). Combines with `tags` and with the existing pagination. Annotations without a modification date are excluded while the filter is active; a value that is not a real date, or a time without `Z` or an offset, is rejected with the accepted formats.
+- **New filters in `search_library`**: `tags` returns the items with at least one of the given tags (the item's own, not those of its notes or annotations; if none has them, `available_tags` lists similar ones); `full_text: true` also searches the text inside PDFs and other indexed files; `start` continues past the first 100 results.
+- **`include_tags` in `get_items_details`**: adds the tags of each document, as an array of names (off by default, like `include_abstract`). Until now they could only be read through `get_collection_items`, so never for a document outside every collection. It is meant for the document's own tags: annotations and their tags come from `get_annotations`.
+
+### Changed
+
+- **`search_library` now returns an object**, `{ total_items, items }`, instead of a bare array, so that it can say how many items there are and, with `truncated` and `next_start`, how to get the next ones, like the other listing tools. A script that reads the array must read `items`.
+- **`search_library` returns documents by default**: child notes, attachments and annotations are no longer listed as separate results (mostly "Untitled"), where a few recent ones could fill the whole `limit`. A query that matches a child note or a PDF's title now returns the document it belongs to. PDFs and notes saved on their own are still listed. Pass the new `include_children: true` for the previous behavior; child results now carry their `parentItem`.
+
+### Fixed
+
+- **`get_item_fulltext` and `find_and_attach_pdfs` find the PDF of an item with many notes or attachments**: only the first 25 were read, so a PDF after those was reported as missing, and `find_and_attach_pdfs` could attach a second copy.
 
 ### Dependencies
 
+- `@modelcontextprotocol/sdk` 1.32.2 → 1.32.3
 - `dotenv` 18.0.9 → 18.0.10
 - `fast-xml-parser` 5.12.0 → 5.12.1
-- `@anthropic-ai/claude-agent-sdk` 0.3.319 → 0.3.334 (dev)
-- `@types/node` 26.6.6 → 26.6.11 (dev)
+- `@anthropic-ai/claude-agent-sdk` 0.3.319 → 0.3.356 (dev)
+- `@types/node` 26.6.6 → 26.6.12 (dev)
+- `citeproc` 2.4.63 → 2.5.0 (dev)
+- `typescript` 7.0.2 → 7.1.2 (dev)
 - `vitest` 5.1.0 → 5.1.2 (dev)
 
 ## [2.1.1] - 2026-11-23

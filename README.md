@@ -4,7 +4,7 @@
 
 > **Note:** This is an unofficial community project and is not affiliated with, endorsed by, or supported by the Zotero team or the Corporation for Digital Scholarship. "Zotero" is a registered trademark of the Corporation for Digital Scholarship.
 
-A Model Context Protocol server for Zotero integration. It gives any LLM full access to your Zotero library: search, organize, add papers by DOI, import PDFs, read full-text content, edit items and notes, check a bibliography for retractions and duplicates, and put live Zotero citations into Word and LibreOffice documents.
+A Model Context Protocol server for Zotero integration. It gives any LLM full access to your Zotero library: search, organize, add papers by DOI, import PDFs, read full-text content and annotations, edit items and notes, check a bibliography for retractions and duplicates, and put live Zotero citations into Word and LibreOffice documents.
 
 > Originally based on [mcp-zotero](https://github.com/kaliaboi/mcp-zotero) by Abhishek Kalia.
 > This project has since been extensively rewritten with a new architecture, 21 tools (up from 5), citation injection, PDF management, and Claude skill support.
@@ -15,6 +15,7 @@ A Model Context Protocol server for Zotero integration. It gives any LLM full ac
 - **Cited documents from Markdown.** `create_cited_document` writes a new `.docx` or `.odt` from Markdown with Pandoc-style citations, real heading styles and a bibliography.
 - **Five citation styles:** APA, IEEE, Vancouver, Harvard and Chicago.
 - **Adding references** by DOI or with full metadata (all 37 Zotero item types), with open-access PDFs attached automatically through Unpaywall.
+- **Finding and reading:** `search_library` finds documents by title, author, year or tag, or by the text inside their PDFs; `get_annotations` reads the highlights and comments made in Zotero on a document, all of them or only those with a given tag or changed since a given date.
 - **Editing:** `update_item` changes fields and creators with a version check (never overwrites a concurrent edit); `create_note` attaches a plain-text note to an item.
 - **Checking a bibliography:** `check_retractions` flags retracted papers, expressions of concern and corrections (Crossref, with Retraction Watch data); `find_duplicates` finds items with the same DOI or title, or tells which DOIs are already in the library before importing them.
 - **Safe deletion:** `delete_items` moves items to the Zotero trash by default; permanent deletion needs `permanent: true`, and every deletion is off unless `UNSAFE_OPERATIONS` allows it.
@@ -238,8 +239,8 @@ available in every project (the default `local` scope covers only the current pr
 |---|---|
 | `get_collections` | List all collections (folders) with keys, names, and parent relationships |
 | `get_collection_items` | Get items in a specific collection with keys, titles, authors, dates |
-| `search_library` | Search by query, or list items sorted by field (date, title, etc.) |
-| `get_items_details` | Batch metadata retrieval for multiple items — returns all type-specific fields (bookTitle, proceedingsTitle, university, etc.), the `authors` string, the structured `creators` and each item's current `version` (needed by `update_item`); keys not in the library are listed in `not_found` |
+| `search_library` | Find documents by title, author or year, by `tags`, or inside their PDFs with `full_text`; or list them sorted by field (date, title, etc.). Up to 100 per call, then `start`. Returns documents; `include_children` adds their notes, attachments and annotations |
+| `get_items_details` | Batch metadata retrieval for multiple items — returns all type-specific fields (bookTitle, proceedingsTitle, university, etc.), the `authors` string, the structured `creators` and each item's current `version` (needed by `update_item`); keys not in the library are listed in `not_found`. `include_tags` adds the tags of each document (not those of its annotations: see `get_annotations`) |
 | `get_item_fulltext` | Get full-text content of a PDF attachment via Zotero's fulltext index |
 | `get_annotations` | Get the annotations made in Zotero on a document (highlights, comments, notes on the page) from its key, in reading order, each with its text, comment, color, page, date and own tags. Optional `tags` filter and `modified_since` (only annotations modified at or after a UTC timestamp); up to 100 per call, then `start`. Read-only |
 | `check_retractions` | Check items (by `item_keys` or `collection_key`) for retractions, expressions of concern or corrections via Crossref (Retraction Watch data). Read-only; reports a `status` per item with any notices |
