@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-29
+
 ### Added
 
 - **New `get_annotations` tool** (issue #83, suggested by @sjlian014): returns the annotations made in Zotero on an item's attachments, in reading order, each with its key, type, highlighted text, comment, color, page, date of the last change and its own tags. Pass the document (every PDF, EPUB and snapshot is read) or a single attachment: no annotation keys needed. `tags` keeps only the annotations with at least one of the given tags; at most 100 are returned per call (`limit`, up to 200), fewer when their text is long, then `truncated` and `next_start` tell how to continue. In group libraries each annotation also has its author. Read-only.
