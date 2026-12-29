@@ -183,7 +183,8 @@
   "privacy_policies": [
     "https://www.zotero.org/support/privacy",
     "https://unpaywall.org/legal/privacy",
-    "https://www.doi.org/privacy-policy"
+    "https://www.doi.org/privacy-policy",
+    "https://www.crossref.org/operations-and-sustainability/privacy/"
   ],
   "compatibility": {
     "platforms": [
@@ -226,7 +227,7 @@
     "unpaywall_email": {
       "type": "string",
       "title": "Email for Unpaywall",
-      "description": "Optional. Sent to the Unpaywall API to find open-access PDFs when adding papers by DOI; leave empty to skip the PDF lookup.",
+      "description": "Optional. Sent to the Unpaywall API to find open-access PDFs when adding papers by DOI, and to the Crossref API by retraction checks; leave empty to skip the PDF lookup.",
       "default": "",
       "required": false
     },

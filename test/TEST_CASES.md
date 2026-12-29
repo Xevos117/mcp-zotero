@@ -174,6 +174,9 @@ test normali. Non restano `it.fails` nella suite.
 | GA-18 | validazione formato `modified_since` | rifiuta numero, stringa vuota e timestamp senza Z/offset (errore sul campo); accetta data sola, timestamp con Z e con offset |
 | GA-19 | `modified_since` con una data che non esiste (30 febbraio, mese 13, ora 25) | errore sul campo; il 29 febbraio di un anno bisestile è accettato |
 | GA-20 | annotazioni senza `dateModified` con `modified_since` attivo | escluse; senza filtro ci sono |
+| GA-21 | gruppo, `annotationAuthorName` diverso dall'account che ha aggiunto l'annotazione | `created_by` con l'account; assente se coincidono |
+| GA-22 | 40 file, il primo rifiutato da Zotero | errore strutturato, nessuna richiesta per i file non ancora iniziati |
+| GA-23 | più di 30 tag, nessuna corrispondenza | `available_tags` con i 30 più usati |
 
 ## get_user_id (`get-user-id.test.ts`)
 | ID | Scenario | Atteso |

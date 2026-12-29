@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- **New `get_annotations` tool** (issue #83, suggested by @sjlian014): returns the annotations made in Zotero on an item's attachments, in reading order, each with its key, type, highlighted text, comment, color, page, date of the last change and its own tags. Pass the document (every PDF, EPUB and snapshot is read) or a single attachment: no annotation keys needed. `tags` keeps only the annotations with at least one of the given tags; at most 100 are returned per call (`limit`, up to 200), fewer when their text is long, then `truncated` and `next_start` tell how to continue. In group libraries each annotation also has its author. Read-only.
+- **New `get_annotations` tool** (issue #83, suggested by @sjlian014): returns the annotations made in Zotero on an item's attachments, in reading order, each with its key, type, highlighted text, comment, color, page, date of the last change and its own tags. Pass the document (every PDF, EPUB and snapshot is read) or a single attachment: no annotation keys needed. `tags` keeps only the annotations with at least one of the given tags; at most 100 are returned per call (`limit`, up to 200), fewer when their text is long, then `truncated` and `next_start` tell how to continue. In group libraries each annotation also has its author, and `created_by` when the account that added it has another name. Read-only.
 - **`modified_since` filter in `get_annotations`** (by @sjlian014): keep only the annotations modified at or after a UTC timestamp (ISO 8601; a bare date counts as midnight UTC). Combines with `tags` and with the existing pagination. Annotations without a modification date are excluded while the filter is active; a value that is not a real date, or a time without `Z` or an offset, is rejected with the accepted formats.
 - **New filters in `search_library`**: `tags` returns the items with at least one of the given tags (the item's own, not those of its notes or annotations; if none has them, `available_tags` lists similar ones); `full_text: true` also searches the text inside PDFs and other indexed files; `start` continues past the first 100 results.
 - **`include_tags` in `get_items_details`**: adds the tags of each document, as an array of names (off by default, like `include_abstract`). Until now they could only be read through `get_collection_items`, so never for a document outside every collection. It is meant for the document's own tags: annotations and their tags come from `get_annotations`.
@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **`get_item_fulltext` and `find_and_attach_pdfs` find the PDF of an item with many notes or attachments**: only the first 25 were read, so a PDF after those was reported as missing, and `find_and_attach_pdfs` could attach a second copy.
+- **Documentation**: `UNPAYWALL_EMAIL` is also sent to Crossref by `check_retractions`, now stated in the README, the extension settings and the registry entry.
 
 ### Dependencies
 

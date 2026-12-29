@@ -57,9 +57,9 @@ describe("library-context", () => {
 
   describe("getLibraryId", () => {
     it("returns ZOTERO_LIBRARY_ID when set", () => {
-      process.env.ZOTERO_LIBRARY_ID = "6178978";
+      process.env.ZOTERO_LIBRARY_ID = "7654321";
       process.env.ZOTERO_USER_ID = "1234567";
-      expect(getLibraryId()).toBe("6178978");
+      expect(getLibraryId()).toBe("7654321");
     });
 
     it("falls back to ZOTERO_USER_ID when ZOTERO_LIBRARY_ID is unset", () => {
@@ -80,9 +80,9 @@ describe("library-context", () => {
 
     it("returns the group library from ZOTERO_LIBRARY_ID", () => {
       process.env.ZOTERO_LIBRARY_TYPE = "group";
-      process.env.ZOTERO_LIBRARY_ID = "6178978";
+      process.env.ZOTERO_LIBRARY_ID = "7654321";
       process.env.ZOTERO_USER_ID = "1234567";
-      expect(getDefaultLibrary()).toEqual({ type: "group", id: "6178978" });
+      expect(getDefaultLibrary()).toEqual({ type: "group", id: "7654321" });
     });
 
     it("refuses a group library without ZOTERO_LIBRARY_ID instead of using the user ID", () => {
@@ -138,7 +138,7 @@ describe("resolveLibrary", () => {
   it("falls back to ZOTERO_USER_ID when overriding a group server to the user library", () => {
     process.env.ZOTERO_LIBRARY_TYPE = "group";
     process.env.ZOTERO_USER_ID = "1234567";
-    expect(resolveLibrary({ library_type: "user" }, "6178978")).toEqual({ type: "user", id: "1234567" });
+    expect(resolveLibrary({ library_type: "user" }, "7654321")).toEqual({ type: "user", id: "1234567" });
   });
 
   it("rejects non-numeric library ids", () => {
@@ -147,9 +147,9 @@ describe("resolveLibrary", () => {
 
   it("per-call arg overrides env", () => {
     process.env.ZOTERO_LIBRARY_TYPE = "user";
-    expect(resolveLibrary({ library_type: "group", library_id: "6178978" }, "1234567")).toEqual({
+    expect(resolveLibrary({ library_type: "group", library_id: "7654321" }, "1234567")).toEqual({
       type: "group",
-      id: "6178978",
+      id: "7654321",
     });
   });
 

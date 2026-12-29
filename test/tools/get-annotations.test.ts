@@ -314,4 +314,37 @@ describe("get_annotations (MCP)", () => {
     expect(filtered.json.annotations.map((a: { key: string }) => a.key)).toEqual(["ANNQQQQ3"]);
     expect((await h.call("get_annotations", { item_key: PDF })).json.total_annotations).toBe(2);
   });
+  it("GA-21 gruppo: se il nome scritto nell'annotazione non è di chi l'ha aggiunta, created_by dice chi è stato", async () => {
+    const by = (item: ZItem, name: string) => ({ ...zoteroEntity(item), meta: { createdByUser: { id: 1, username: name, name: "" } } });
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), jsonResponse([
+      by(annotation("ANNQQQQ2", "1", { annotationAuthorName: "Ada" }), "mallory"),
+      by(annotation("ANNQQQQ3", "2", { annotationAuthorName: "alan" }), "alan"),
+    ], { headers: { "Total-Results": "2" } }));
+    const [other, same] = (await get({})).annotations;
+    expect(other).toMatchObject({ author: "Ada", created_by: "mallory" });
+    expect(same.author).toBe("alan");
+    expect(same).not.toHaveProperty("created_by");
+  });
+
+  it("GA-22 un file rifiutato ferma la lettura degli altri", async () => {
+    const pdfs = Array.from({ length: 40 }, (_, i) => pdfAttachment(`ATTQQQ${"23456789"[i >> 3]}${"ABCDEFGH"[i & 7]}`, PARENT));
+    h.net.on("GET", url(PARENT), zSingle(article(PARENT)));
+    h.net.on("GET", children(PARENT), zList(pdfs));
+    for (const { key } of pdfs) h.net.on("GET", children(key as string), zError(403));
+    expectApiError(await call({ item_key: PARENT }), 403);
+    expect(h.net.calls.length).toBeLessThanOrEqual(2 + 3);
+  });
+
+  it("GA-23 available_tags: al massimo 30, i più usati", async () => {
+    h.net.on("GET", url(PDF), zSingle(pdfAttachment(PDF, PARENT)));
+    h.net.on("GET", children(PDF), zList([
+      annotation("ANNQQQQ2", "1", { tags: Array.from({ length: 60 }, (_, i) => ({ tag: `a${i}` })) }),
+      annotation("ANNQQQQ3", "2", { tags: [{ tag: "z-used" }] }),
+      annotation("ANNQQQQ4", "3", { tags: [{ tag: "z-used" }] }),
+    ]));
+    const { available_tags } = await get({ tags: ["nope"] });
+    expect(available_tags).toHaveLength(30);
+    expect(available_tags).toContain("z-used");
+  });
 });
