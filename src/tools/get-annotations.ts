@@ -15,6 +15,7 @@ const MAX_LIMIT = 200;
 const MAX_PAGE_CHARS = 40_000;
 /** Files of one document read at the same time: few, because a request refused for rate limits fails the whole call. */
 const MAX_PARALLEL_FILES = 3;
+const MS_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2}))?$/;
 
 export const toolConfig = {
   name: "get_annotations",
@@ -27,12 +28,14 @@ Pass the document's key (all its PDF, EPUB and web snapshot files are read) or t
 - date_modified: when it was last changed (UTC), to tell the new ones from those already read
 - text (the marked passage), comment (what the user wrote), color, page, author (group libraries): only when present
 
-Filter with tags to get only the annotations that have at least one of them. If none matches, the result lists the tags in use (available_tags).
-At most ${DEFAULT_LIMIT} annotations are returned per call (see limit), fewer when their text is long. If the response has truncated: true, call again with start = next_start and the same tags. total_annotations counts all the matching ones.
+Filter with tags to get only the annotations that have at least one of them. And filter with modified_since to get only the annotations modified at or after a UTC timestamp.
+If none matches, the result lists the tags in use (available_tags).
+At most ${DEFAULT_LIMIT} annotations are returned per call (see limit), fewer when their text is long. If the response has truncated: true, call again with start = next_start and the same filters. total_annotations counts all the matching ones.
 
 Examples:
   - Everything marked in a paper: { "item_key": "ABCD2345" }
   - Only the open questions: { "item_key": "ABCD2345", "tags": ["question"] }
+  - Only what changed since 2026-12-27: { "item_key": "ABCD2345", "modified_since": "2026-12-27" }
 
 Read-only. Child notes are not annotations and are not returned. For the text of the whole document use get_item_fulltext.`,
   inputSchema: {
@@ -42,6 +45,13 @@ Read-only. Child notes are not annotations and are not returned. For the text of
       .min(1)
       .optional()
       .describe("Return only annotations with at least one of these tags (whole tag, case-insensitive). Omit for all annotations."),
+    modified_since: z
+      .string()
+      .trim()
+      .regex(MS_DATE_PATTERN, "modified_since: use a UTC date (2026-12-20) or a timestamp with Z or offset")
+      .refine((s) => !Number.isNaN(Date.parse(s)), "not a real calendar date")
+      .optional()
+      .describe("Return only annotations modified at or after this UTC timestamp (ISO 8601, e.g. 2026-12-20T12:00:00Z; a bare date counts as midnight UTC). Omit for all annotations."),
     limit: z
       .number()
       .int()
@@ -102,7 +112,7 @@ export async function handleGetAnnotations(
   userId: string,
   args: Record<string, unknown>
 ) {
-  const { item_key, tags, limit, start, library_type, library_id } = GetAnnotationsSchema.parse(args);
+  const { item_key, tags, modified_since, limit, start, library_type, library_id } = GetAnnotationsSchema.parse(args);
   const { type: libraryType, id: libraryId } = resolveLibrary({ library_type, library_id }, userId);
   const library = () => zoteroApi.library(libraryType, libraryId);
   // In group libraries the user who made an annotation is in the response's meta, not in its data
@@ -173,13 +183,35 @@ export async function handleGetAnnotations(
     });
   }
 
+  const sinceMs = modified_since ? Date.parse(modified_since) : undefined;
   const wanted = tags && new Set(tags.map((t) => t.toLowerCase()));
-  const matching = wanted ? all.filter((a) => a.tags.some((t) => wanted.has(t.toLowerCase()))) : all;
+  const matching = all.filter((a) =>
+    (!wanted || a.tags.some((t) => wanted.has(t.toLowerCase()))) &&
+    (sinceMs === undefined || (a.date_modified !== undefined && Date.parse(a.date_modified) >= sinceMs))
+  );
   if (matching.length === 0) {
+    const available = [...new Set(all.flatMap((a) => a.tags))].sort();
+    if (sinceMs !== undefined && tags) {
+      return formatEmptyResult("No annotations modified since this date with these tags", {
+        item_key,
+        tags,
+        modified_since,
+        available_tags: available,
+        suggestion: `The item has ${all.length} annotation(s), none modified at or after ${modified_since} with these tags. Widen the search by omitting one filter.`,
+      });
+    }
+    if (sinceMs !== undefined) {
+      return formatEmptyResult("No annotations modified since this date", {
+        item_key,
+        modified_since,
+        available_tags: available,
+        suggestion: `The item has ${all.length} annotation(s), none modified at or after ${modified_since}. Omit modified_since to get them all.`,
+      });
+    }
     return formatEmptyResult("No annotations with these tags", {
       item_key,
       tags,
-      available_tags: [...new Set(all.flatMap((a) => a.tags))].sort(),
+      available_tags: available,
       suggestion: `The item has ${all.length} annotation(s), none with these tags. Use a tag from available_tags, or omit tags to get them all.`,
     });
   }
