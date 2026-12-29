@@ -7,7 +7,7 @@
 A Model Context Protocol server for Zotero integration. It gives any LLM full access to your Zotero library: search, organize, add papers by DOI, import PDFs, read full-text content, edit items and notes, check a bibliography for retractions and duplicates, and put live Zotero citations into Word and LibreOffice documents.
 
 > Originally based on [mcp-zotero](https://github.com/kaliaboi/mcp-zotero) by Abhishek Kalia.
-> This project has since been extensively rewritten with a new architecture, 20 tools (up from 5), citation injection, PDF management, and Claude skill support.
+> This project has since been extensively rewritten with a new architecture, 21 tools (up from 5), citation injection, PDF management, and Claude skill support.
 
 ## Features
 
@@ -32,7 +32,7 @@ For advanced use cases (PDF upload policy, citation style guidance, source trans
 
 | Scenario | MCP server | Skill needed? |
 |---|---|---|
-| LLM with filesystem access (Claude Code, LM Studio, etc.) | All 20 tools | No |
+| LLM with filesystem access (Claude Code, LM Studio, etc.) | All 21 tools | No |
 | LLM without filesystem access (Claude.ai Projects, Claude Desktop) | API tools (search, add, metadata) | Yes, for citation injection |
 
 LLMs with filesystem access can use all tools directly, including `inject_citations` which reads and writes `.docx` (Word) and `.odt` (LibreOffice) files on disk.
@@ -241,6 +241,7 @@ available in every project (the default `local` scope covers only the current pr
 | `search_library` | Search by query, or list items sorted by field (date, title, etc.) |
 | `get_items_details` | Batch metadata retrieval for multiple items — returns all type-specific fields (bookTitle, proceedingsTitle, university, etc.), the `authors` string, the structured `creators` and each item's current `version` (needed by `update_item`); keys not in the library are listed in `not_found` |
 | `get_item_fulltext` | Get full-text content of a PDF attachment via Zotero's fulltext index |
+| `get_annotations` | Get the annotations made in Zotero on a document (highlights, comments, notes on the page) from its key, in reading order, each with its text, comment, color, page, date and own tags. Optional `tags` filter; up to 100 per call, then `start`. Read-only |
 | `check_retractions` | Check items (by `item_keys` or `collection_key`) for retractions, expressions of concern or corrections via Crossref (Retraction Watch data). Read-only; reports a `status` per item with any notices |
 | `find_duplicates` | Find duplicate items (same DOI or normalized title/year) in the library or a collection; or, given DOIs, report which are already present (use before `add_items_by_doi`). Read-only — never merges or deletes |
 
@@ -406,7 +407,7 @@ Other owner settings:
    and record the results in its log.
 4. Before the first release that ships the Claude Desktop extension (and whenever `manifest.json` or the Node.js
    requirement changes): build it with `npm run bundle`, install `dist/mcp-zotero.mcpb` once in a real Claude
-   Desktop (macOS or Windows), fill in a test key and user ID, and check that the 20 tools appear and
+   Desktop (macOS or Windows), fill in a test key and user ID, and check that the 21 tools appear and
    `get_collections` answers.
 5. Publish the GitHub release: the [release workflow](.github/workflows/release.yml) runs the tests, publishes
    to npm, publishes `server.json` to the [MCP Registry](https://registry.modelcontextprotocol.io) and attaches

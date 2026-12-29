@@ -73,6 +73,10 @@
       "description": "Read the full text Zotero has indexed for an item's PDF."
     },
     {
+      "name": "get_annotations",
+      "description": "Read the highlights, comments and tags made on an item's PDF in Zotero."
+    },
+    {
       "name": "get_user_id",
       "description": "Show the configured library (user or group) and its ID."
     },

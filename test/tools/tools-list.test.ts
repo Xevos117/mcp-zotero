@@ -13,6 +13,7 @@ const EXPECTED: Record<string, { required: string[]; properties: string[] }> = {
   get_collection_items: { required: ["collectionKey"], properties: ["collectionKey", "excludeAttachments"] },
   get_items_details: { required: ["item_keys"], properties: ["item_keys", "include_abstract"] },
   get_item_fulltext: { required: ["item_key"], properties: ["item_key", "max_characters"] },
+  get_annotations: { required: ["item_key"], properties: ["item_key", "tags", "limit", "start"] },
   get_user_id: { required: [], properties: [] },
   add_items: { required: ["items"], properties: ["items", "collection_key", "tags"] },
   update_item: { required: ["item_key", "version", "fields"], properties: ["item_key", "version", "fields", "creators"] },
@@ -81,6 +82,7 @@ describe("tools/list (MCP)", () => {
     expect([...props("inject_citations").format.enum].sort()).toEqual(["docx", "odt"]);
     expect(props("add_items_by_doi").auto_attach_pdf.default).toBe(true);
     expect(props("get_item_fulltext").max_characters.default).toBe(50000);
+    expect(props("get_annotations").limit).toMatchObject({ default: 100, minimum: 1, maximum: 200 });
     expect(props("find_and_attach_pdfs").dry_run.default).toBe(false);
     expect(props("import_pdf_to_zotero").content_type.default).toBe("application/pdf");
     expect(props("delete_items").permanent.default).toBe(false);

@@ -10,6 +10,7 @@ import { handleAddItemsByDoi, toolConfig as addItemsByDoiConfig } from "./add-it
 import { handleInjectCitations, toolConfig as injectCitationsConfig } from "./inject-citations.js";
 import { handleCreateCitedDocument, toolConfig as createCitedDocumentConfig } from "./create-cited-document.js";
 import { handleGetItemFulltext, toolConfig as getItemFulltextConfig } from "./get-item-fulltext.js";
+import { handleGetAnnotations, toolConfig as getAnnotationsConfig } from "./get-annotations.js";
 import { handleGetUserId, toolConfig as getUserIdConfig } from "./get-user-id.js";
 import { handleAddLinkedUrlAttachment, toolConfig as addLinkedUrlAttachmentConfig } from "./add-linked-url-attachment.js";
 import { handleAddItems, toolConfig as addItemsConfig } from "./add-items.js";
@@ -44,6 +45,7 @@ const tools: Array<{ config: { name: string; description: string; inputSchema: Z
   { config: injectCitationsConfig, handler: handleInjectCitations },
   { config: createCitedDocumentConfig, handler: handleCreateCitedDocument },
   { config: getItemFulltextConfig, handler: handleGetItemFulltext },
+  { config: getAnnotationsConfig, handler: handleGetAnnotations },
   { config: getUserIdConfig, handler: handleGetUserId },
   { config: addLinkedUrlAttachmentConfig, handler: handleAddLinkedUrlAttachment },
   { config: addItemsConfig, handler: handleAddItems },

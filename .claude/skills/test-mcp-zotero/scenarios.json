@@ -52,6 +52,11 @@
       "scenario": "find_and_attach_pdfs on the run collection with dry_run: true: processed equals the regular items in it"
     },
     {
+      "id": "T-annotations",
+      "files": ["src/tools/get-annotations.ts", "src/utils/attachments.ts"],
+      "scenario": "no tool creates annotations, so only the negative paths (the live suite covers real ones): get_annotations on a run book without attachments returns the message \"No annotations found for this item\" without isError, on a PDF attachment of the run the same with a suggestion about syncing, and on ZZZZZZZZ an isError \"Item not found in this library\""
+    },
+    {
       "id": "T-link",
       "files": ["src/tools/add-linked-url-attachment.ts"],
       "scenario": "a standalone linked attachment in both run collections"

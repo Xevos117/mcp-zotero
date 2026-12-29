@@ -65,9 +65,9 @@ describe("e2e: build/server.js su stdio", () => {
     expect(s.client.getInstructions()).toMatch(/Errors carry a hint.*tell the user instead of retrying/);
   });
 
-  it("E2E-02 tools/list: 20 tool, ognuno con inputSchema object", async () => {
+  it("E2E-02 tools/list: 21 tool, ognuno con inputSchema object", async () => {
     const { tools } = await s.client.listTools(undefined, { timeout: CALL_TIMEOUT_MS });
-    expect(tools).toHaveLength(20);
+    expect(tools).toHaveLength(21);
     for (const t of tools) {
       expect(t.inputSchema.type).toBe("object");
       expect(t.description).toBeTruthy();
@@ -79,6 +79,7 @@ describe("e2e: build/server.js su stdio", () => {
       ["get_collection_items", {}, "collectionKey"],
       ["get_items_details", {}, "item_keys"],
       ["get_item_fulltext", {}, "item_key"],
+      ["get_annotations", {}, "item_key"],
       ["add_items", { items: [] }, "items"],
       ["update_item", {}, "item_key"],
       ["create_note", { parent_item_key: "AAAARRRR" }, "note"],
@@ -142,6 +143,16 @@ describe("e2e: build/server.js su stdio", () => {
     fake.net.on("GET", `${ZBASE}/items/ATTQQQQR/fulltext`, jsonResponse({ content: "Lorem ipsum", indexedPages: 1, totalPages: 1 }));
     const out = await call(s, "get_item_fulltext", { item_key: "AAAARRRR" });
     expect(out.json).toMatchObject({ attachment_key: "ATTQQQQR", text: "Lorem ipsum", truncated: false });
+  });
+
+  it("E2E-09b get_annotations", async () => {
+    fake.net.on("GET", `${ZBASE}/items/AAAARRRR`, zSingle(article("AAAARRRR")));
+    fake.net.on("GET", `${ZBASE}/items/AAAARRRR/children`, zList([pdfAttachment("ATTQQQQR", "AAAARRRR")]));
+    fake.net.on("GET", `${ZBASE}/items/ATTQQQQR/children`, zList([
+      { key: "ANNQQQQ2", itemType: "annotation", parentItem: "ATTQQQQR", annotationType: "highlight", annotationText: "Lorem", tags: [{ tag: "concept" }] },
+    ]));
+    const out = await call(s, "get_annotations", { item_key: "AAAARRRR" });
+    expect(out.json.annotations).toEqual([{ key: "ANNQQQQ2", attachment_key: "ATTQQQQR", type: "highlight", text: "Lorem", tags: ["concept"] }]);
   });
 
   it("E2E-10 create_collection", async () => {

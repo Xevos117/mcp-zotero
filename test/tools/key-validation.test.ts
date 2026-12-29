@@ -27,6 +27,7 @@ const CASES: Array<[string, string, Record<string, unknown>, (k: string) => unkn
   ["delete_collection", "collection_key", {}, (k) => k],
   ["get_collection_items", "collectionKey", {}, (k) => k],
   ["get_item_fulltext", "item_key", {}, (k) => k],
+  ["get_annotations", "item_key", {}, (k) => k],
   ["create_collection", "parent_collection", { name: "x" }, (k) => k],
   ["add_items", "collection_key", { items: [{ itemType: "book", title: "x" }] }, (k) => k],
   ["add_items_by_doi", "collection_key", { dois: ["10.1/x"], auto_attach_pdf: false }, (k) => k],

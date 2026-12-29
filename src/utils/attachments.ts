@@ -14,6 +14,14 @@ export function isLinkedUrl(item: ZoteroItemData): boolean {
   return item.linkMode === "linked_url";
 }
 
+/** File types Zotero can annotate: its API answers 400 to /children on any other attachment. */
+const ANNOTATABLE_TYPES = new Set(["application/pdf", "application/epub+zip", "text/html"]);
+
+/** A file stored in or linked from Zotero that can carry annotations (a web link has no file). */
+export function isAnnotatable(item: ZoteroItemData): boolean {
+  return item.itemType === "attachment" && !isLinkedUrl(item) && ANNOTATABLE_TYPES.has(item.contentType ?? "");
+}
+
 /** All PDF attachments (stored files and links) among the children of an item. */
 export async function findPdfAttachments(
   zoteroApi: ZoteroApiInterface,

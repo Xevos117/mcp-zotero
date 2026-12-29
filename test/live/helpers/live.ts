@@ -210,6 +210,17 @@ export async function createItems(objects: Array<Record<string, unknown>>): Prom
   return keys;
 }
 
+/** Allegato con file di una voce, da passare a createItems (senza il contenuto del file). */
+export const storedFile = (parentItem: string, filename: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  itemType: "attachment",
+  parentItem,
+  linkMode: "imported_file",
+  title: title(filename),
+  filename,
+  contentType: "application/pdf",
+  ...extra,
+});
+
 /** Crea una collezione della run (nome `mzt-<runId> <label>`). */
 export async function createCollection(label: string, parentCollection?: string): Promise<string> {
   const [key] = await web().create("collections", [{ name: title(label), ...(parentCollection ? { parentCollection } : {}) }]);

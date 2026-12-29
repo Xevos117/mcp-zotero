@@ -27,6 +27,7 @@ export interface ZoteroItemData {
   date?: string;
   dateAdded?: string;
   dateModified?: string;
+  deleted?: boolean | number;
   DOI?: string;
   url?: string;
   tags?: ZoteroTag[];
@@ -46,6 +47,13 @@ export interface ZoteroItemData {
   parentItem?: string;
   websiteTitle?: string;
   accessDate?: string;
+  annotationType?: string;
+  annotationText?: string;
+  annotationComment?: string;
+  annotationColor?: string;
+  annotationPageLabel?: string;
+  annotationSortIndex?: string;
+  annotationAuthorName?: string;
 }
 
 export interface ZoteroItem {
@@ -83,6 +91,8 @@ export interface ZoteroResponse {
   getData(): ZoteroItemData | ZoteroItemData[];
   getVersion(): number | null;
   getTotalResults(): number | null;
+  /** Per-entity meta of a multi-object read, same order as getData(); createdByUser only in group libraries. */
+  getMeta(): Array<{ createdByUser?: { name?: string; username?: string } } | null>;
 }
 
 /** Failure entry of a multi-object write, keyed by request index in getErrors(). */
