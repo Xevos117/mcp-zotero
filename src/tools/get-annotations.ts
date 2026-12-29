@@ -23,7 +23,7 @@ export const toolConfig = {
     `Get the annotations the user made in Zotero while reading a document: highlights, underlines, comments, sticky notes, image and ink areas. In Zotero each annotation is a separate item under the document's file (article → PDF → annotations), with its own key and its own tags, so get_items_details on the article does not return them: use this tool instead.
 
 Pass the document's key (all its PDF, EPUB and web snapshot files are read) or the key of one of those files. No annotation keys are needed. Annotations are grouped by file (oldest file first) and, within a file, in reading order. Each one has:
-- key, attachment_key (the file it is on), type (highlight, underline, note, text, image, ink)
+- key, attachment_key (the file it is on: when there are several, get_items_details with these keys gives titles and file names), type (highlight, underline, note, text, image, ink)
 - tags: the annotation's own tags, not the document's ([] if none)
 - date_modified: when it was last changed (UTC), to tell the new ones from those already read
 - text (the marked passage), comment (what the user wrote), color, page, author (group libraries): only when present
