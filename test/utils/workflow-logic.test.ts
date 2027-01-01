@@ -314,6 +314,7 @@ describe("job word-proxy di test.yml (WL-09, WL-10)", () => {
     ["PR sulla skill (inject.js)", "pull_request", ["skills/zotero-skill-mcp-integrations/scripts/inject.js"], true],
     ["PR sul corpus", "pull_request", ["test/fixtures/corpus/library.json"], true],
     ["PR sull'azione word-tools", "pull_request", [".github/actions/word-tools/action.yml"], true],
+    ["PR che cambia solo le versioni degli strumenti", "pull_request", [".github/test-tools.json"], true],
     ["push su main", "push", [], true],
     ["manuale", "workflow_dispatch", [], true],
   ])("WL-09 %s", (_label, event, files, expected) => {
@@ -336,7 +337,9 @@ describe("job word-proxy di test.yml (WL-09, WL-10)", () => {
     expect(upload).toContain("retention-days: 1");
     for (const s of job.split(/\n {6}- /).slice(1)) expect(s, s.split("\n")[0]).toMatch(/timeout-minutes: \d+/);
     const action = readFileSync(join(ROOT, ".github", "actions", "word-tools", "action.yml"), "utf8");
-    expect(action.match(/sha256=[0-9a-f]{64}/g)).toHaveLength(4);
+    // pins live in .github/test-tools.json, read through the validating script: none is written in the action
+    expect(action).not.toMatch(/[0-9a-f]{64}/);
+    for (const tool of ["zotero", "wordcraft"]) expect(action).toContain(`${tool}_sha256=$(tools ${tool} sha256 "$arch")`);
     expect(action).toContain("sha256sum -c -");
     // the archives are checked on every run, a cache hit included
     expect(action).not.toMatch(/if: steps\.cache\.outputs\.cache-hit/);
@@ -354,6 +357,7 @@ describe("job lo-proxy di test.yml (#37, LibreOffice + Zotero .oxt)", () => {
     ["PR sui test lo-proxy", "pull_request", ["test/lo-proxy/verify.mjs"], true],
     ["PR sul plugin condiviso word-proxy", "pull_request", ["test/word-proxy/plugin/bootstrap.js"], true],
     ["PR sull'azione libreoffice-tools", "pull_request", [".github/actions/libreoffice-tools/action.yml"], true],
+    ["PR che cambia solo le versioni degli strumenti", "pull_request", [".github/test-tools.json"], true],
     ["PR sull'azione word-tools (fornisce Zotero e l'.oxt)", "pull_request", [".github/actions/word-tools/action.yml"], true],
     ["push su main", "push", [], true],
     ["manuale", "workflow_dispatch", [], true],
@@ -378,7 +382,8 @@ describe("job lo-proxy di test.yml (#37, LibreOffice + Zotero .oxt)", () => {
     for (const s of job.split(/\n {6}- /).slice(1)) expect(s, s.split("\n")[0]).toMatch(/timeout-minutes: \d+/);
     const action = readFileSync(join(ROOT, ".github", "actions", "libreoffice-tools", "action.yml"), "utf8");
     // one sha256 per architecture (x86_64 for CI, aarch64 for local), checked on every run (cache hit included)
-    expect(action.match(/sha256=[0-9a-f]{64}/g)).toHaveLength(2);
+    expect(action).not.toMatch(/[0-9a-f]{64}/);
+    expect(action).toContain('lo_sha256=$(tools libreoffice sha256 "$arch")');
     expect(action).toContain("sha256sum -c -");
     expect(action).not.toMatch(/if: steps\.cache\.outputs\.cache-hit/);
     expect(action).toMatch(/actions\/cache@[0-9a-f]{40}/);

@@ -795,9 +795,9 @@ Server avviato con `ZOTERO_LIBRARY_TYPE=group`, `ZOTERO_LIBRARY_ID=777` (e `ZOTE
 | E2E-G14 | `ZOTERO_LIBRARY_ID` non numerico / `ZOTERO_LIBRARY_TYPE` sconosciuto | exit code 1 con messaggio dedicato |
 
 ## word-proxy (job di `test.yml`, `test/word-proxy/`)
-Zotero 10.0.6 desktop (build ufficiale, sha256 fissato) sotto Xvfb esegue Refresh / Document Preferences sui docx
+Zotero desktop (build ufficiale; versione e sha256 in `.github/test-tools.json`) sotto Xvfb esegue Refresh / Document Preferences sui docx
 iniettati da `build/server.js` (corpus reale, librerie segnaposto `users/000000` e `groups/777`, API Zotero finta)
-attraverso `wordcraft-cli` 0.22.0 (protocollo word-processor di Zotero). Un plugin di test registra e risponde ai
+attraverso `wordcraft-cli` (protocollo word-processor di Zotero). Un plugin di test registra e risponde ai
 dialoghi. Ogni passo è confrontato con `test/word-proxy/expect.json` da `verify.mjs`; `compare.mjs` confronta la
 bibliografia dalla libreria locale con quella dall'`itemData` incorporato. Nessun account, nessun segreto.
 | ID | Scenario | Atteso |
@@ -1291,6 +1291,23 @@ Indagate una per una su `main` @ 5a0f772.
 | LIVE-STALE-3 | get_item_fulltext su voce con solo un URL collegato, regex sul messaggio guida | la voce aveva un allegato linked_url con `contentType: application/pdf`; `isPdfAttachment` non guarda `linkMode`, quindi il link viene trattato come PDF e il tool risponde "Full text not indexed… Open the PDF in Zotero desktop", consiglio impossibile per un link | **codice**: corretto in questa stack (livello 3b): i PDF salvati hanno la precedenza sui link, un link da solo riceve un messaggio dedicato con l'URL. LIVE-GIF-08 e GIF-20..22 |
 | LIVE-STALE-4 | find_and_attach_pdfs reale sulla stessa collezione, `processed >= 70` | come LIVE-STALE-2 | **assertion** sbagliata; ora LIVE-FA-05 |
 | LIVE-STALE-5 | import_pdf_to_zotero con `content_type: text/html`, atteso successo senza fulltext | rifiutato con not_pdf: il tool controlla sempre i byte `%PDF-`; `content_type` è solo il MIME salvato sull'allegato | **assertion** sbagliata (il tool è solo PDF); ora LIVE-IP-05. La descrizione di `content_type` ("MIME type of the file") lascia intendere altri formati: da chiarire nella descrizione |
+
+## Strumenti di test e di rilascio (`.github/workflows/test-tools-update.yml`, `test/utils/test-tools-update.test.ts`)
+
+Versioni e sha256 di Zotero, WordCraft, LibreOffice, npm e mcp-publisher stanno solo in `.github/test-tools.json`, letto
+dalle composite action `word-tools`, `libreoffice-tools` e `release-tool` (usata da `release.yml`). Il primo del mese (e a
+mano) `scripts/test-tools-update.mjs`, senza agente, cerca l'ultima versione stabile pubblicata da almeno 7 giorni (major
+comprese), scarica gli archivi di entrambe le architetture e li confronta con le impronte ufficiali (Zotero non ne
+pubblica). Ogni strumento è provato da solo e senza secret; chi passa entra in un'unica PR `tools/<data>` che tocca solo
+il JSON (nessun merge automatico), chi non passa finisce nella issue `strumenti-di-test`. Con una PR `tools/*` aperta non
+si fa nulla.
+
+| ID | Scenario | Atteso |
+|---|---|---|
+| TTU-01…03 | scelta della versione | la più recente pubblicata da almeno 7 giorni, major comprese; mai prerelease o nightly, mai indietro; confronto numerico |
+| TTU-04…07 | `test-tools.json` e `apply` | il file del repository è valido; JSON o valore mancante o malformato → errore; `apply` cambia un solo strumento e solo in avanti |
+| TTU-08…13 | fonti ufficiali | date del changelog Zotero, elenco stable e build di LibreOffice, impronta diversa → errore, un guasto non ferma gli altri strumenti, firma solo della chiave fissata |
+| TTU-14…16 | PR e issue | passa solo chi ha esito `success` (risultato mancante = fallito); la PR dichiara che Zotero non ha impronte; log in un blocco indentato |
 
 ## Lacune note
 - Le fixture usano chiavi nel formato reale di Zotero (8 caratteri da `23456789ABCDEFGHIJKLMNPQRSTUVWXYZ`): chiavi con 0/1/O o

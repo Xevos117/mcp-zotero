@@ -13,28 +13,31 @@ outputs:
 runs:
   using: composite
   steps:
-    # Versions are updated by hand (version + sha256 + cache key), not by deps-update: they are not npm packages
+    # Versions and sha256 come from .github/test-tools.json (updated monthly by test-tools-update.yml). The script
+    # validates the whole file: a missing or malformed value stops the job. Assign first, then print: with set -e a
+    # failing command substitution stops the step only in a plain assignment.
     - name: Versions
       id: versions
       shell: bash
       run: |
         set -euo pipefail
+        case "$RUNNER_ARCH" in
+          X64) arch=x86_64 zotero_arch=x86_64 wordcraft_arch=x86_64 ;;
+          ARM64) arch=arm64 zotero_arch=arm64 wordcraft_arch=aarch64 ;;
+          *) echo "::error::word-tools: unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
+        esac
+        tools() { timeout 30 node "$GITHUB_ACTION_PATH/../../../scripts/test-tools-update.mjs" get "$@"; }
+        zotero=$(tools zotero version)
+        zotero_sha256=$(tools zotero sha256 "$arch")
+        wordcraft=$(tools wordcraft version)
+        wordcraft_sha256=$(tools wordcraft sha256 "$arch")
         {
-          echo "zotero=10.0.6"
-          echo "wordcraft=0.22.0"
-          case "$RUNNER_ARCH" in
-            X64)
-              echo "zotero_arch=x86_64"
-              echo "zotero_sha256=246c2574a9ac526abeaf3027ffd22fc45536a5ab25f227bb1df932fca9cedd63"
-              echo "wordcraft_arch=x86_64"
-              echo "wordcraft_sha256=44e619c10939af38dc94b10a5092f3d427899b1dafad6119a5b82aea800d6293" ;;
-            ARM64)
-              echo "zotero_arch=arm64"
-              echo "zotero_sha256=0df2782926a70d2744286640262c9d3e81725bc68182c0d752d855a2b620ea60"
-              echo "wordcraft_arch=aarch64"
-              echo "wordcraft_sha256=dd4889b9b2feeea6515319d38c1a5137030a5fa758e5cd7c9fed003fed7353da" ;;
-            *) echo "::error::word-tools: unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
-          esac
+          echo "zotero=$zotero"
+          echo "zotero_arch=$zotero_arch"
+          echo "zotero_sha256=$zotero_sha256"
+          echo "wordcraft=$wordcraft"
+          echo "wordcraft_arch=$wordcraft_arch"
+          echo "wordcraft_sha256=$wordcraft_sha256"
         } >> "$GITHUB_OUTPUT"
     - name: System packages (Xvfb, GTK for Zotero)
       shell: bash

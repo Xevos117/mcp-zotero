@@ -1,7 +1,7 @@
 # word-proxy
 
 The Word checklist hypotheses (`test/WORD_CHECKLIST.md`, H-W1…H-W5) decided by the real Zotero desktop: the
-documents injected by `build/server.js` are refreshed by Zotero 10 through `wordcraft-cli`, which speaks Zotero's
+documents injected by `build/server.js` are refreshed by Zotero through `wordcraft-cli`, which speaks Zotero's
 word-processor protocol (the same `integration.js` logic as the Word plugin). Job `word-proxy` of `test.yml`.
 No account and no network: the corpus (`test/fixtures/corpus/library.json`) is served by a fake Zotero API as the
 placeholder libraries `users/000000` and `groups/777`.
@@ -27,5 +27,5 @@ XVFB=Xvfb timeout 600 test/word-proxy/ci.sh <zotero-dir> <wordcraft-dir>/bin/wor
 ```
 
 Zotero's full debug log stays in `<out>/<session>/zotero.log` and is never uploaded. Zotero and WordCraft versions
-and their sha256 are pinned in `.github/actions/word-tools/action.yml` and updated by hand; the plugin relies on a
+and their sha256 are pinned in `.github/test-tools.json`, updated monthly by `test-tools-update.yml`; the plugin relies on a
 Zotero internal (`Zotero.Integration.displayDialog`): re-check it on every Zotero update.

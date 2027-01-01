@@ -110,7 +110,7 @@ if (process.argv[1] && process.argv[1].endsWith("render.mjs")) {
   const itemDataEntries = itemDataItems(expect.ab.differences, libraryBibliography, library, manifest);
   const index = {
     description:
-      "Pages of the documents Zotero 10 refreshed in word-proxy, rendered by WordCraft (not Word): judge the content of citations and bibliography, not the layout.",
+      "Pages of the documents Zotero refreshed in word-proxy, rendered by WordCraft (not Word): judge the content of citations and bibliography, not the layout.",
     documents: "Every document cites the same 13 corpus items: Single, Same first author and year, Locator and prefix (locator 110, prefix see), Repeated, Edited book and monograph, Cyrillic, Preprint/thesis/report/web page, Same single author and year, Ampersand in the journal name; then References.",
     corpus: manifest.works.map((w) => ({ id: w.id, key: w.key, itemType: w.itemType, cases: w.cases })),
     knownIssues: [
