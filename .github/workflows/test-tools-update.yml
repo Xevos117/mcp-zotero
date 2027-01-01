@@ -250,15 +250,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          WAITING_NOTE: >-
+            Per unire questa PR un maintainer deve avviare i controlli in attesa di approvazione (Approve workflows to run): quelli avviati dal workflow provano lo stesso commit, ma GitHub non li conta per il ruleset.
         run: |
           set -euo pipefail
           branch="tools/$(date -u +%Y-%m-%d)"
           tail -n +2 "$RUNNER_TEMP/pr.md" > "$RUNNER_TEMP/body.md"
+          printf '\n%s\n' "$WAITING_NOTE" >> "$RUNNER_TEMP/body.md"
           git switch -c "$branch"
           timeout 60 git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$branch"
           timeout 60 gh pr create --repo "$REPO" --base main --head "$branch" \
             --title "$(head -n 1 "$RUNNER_TEMP/pr.md")" --body-file "$RUNNER_TEMP/body.md"
-          # events caused by GITHUB_TOKEN start no pull_request workflows
+          # The pull_request runs of a PR opened with GITHUB_TOKEN wait for a maintainer's approval. These runs test the
+          # same commit meanwhile, but the ruleset does not count them; the live suite is then not repeated
+          # (scripts/duplicate-run.mjs).
           timeout 60 gh workflow run test.yml --repo "$REPO" --ref "$branch"
           timeout 60 gh workflow run claude-agent-smoke.yml --repo "$REPO" --ref "$branch" -f scope=live+agent
 
