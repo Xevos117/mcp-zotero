@@ -5,14 +5,15 @@ name: Monthly dependency update
 #                   build/test/e2e/smoke, CHANGELOG). Read-only GitHub token, no install scripts, no git
 #                   push: it only leaves a patch of package.json, package-lock.json and CHANGELOG.md.
 #   2. open-pr    — no npm: applies the patch, rejects symlinks/type changes, runs main's copy of the gate on
-#                   the local commit, pushes deps/<date> and opens the PR with GITHUB_TOKEN. Events caused by
-#                   GITHUB_TOKEN start no pull_request/push workflows, so it starts the required workflows on
-#                   the branch with workflow_dispatch; their check runs attach to the PR head. live-tests and
+#                   the local commit, pushes deps/<date> and opens the PR with GITHUB_TOKEN. The pull_request runs
+#                   of such a PR wait for a maintainer's approval, so it also starts the required workflows on the
+#                   branch with workflow_dispatch: same commit, but not counted by the ruleset. live-tests and
 #                   agent-smoke (secrets, id-token) are started ONLY if the gate passed: otherwise only
 #                   test.yml runs, the PR stays for the owner with a comment, and there is no merge-gate.
 #   3. merge-gate — no npm, fresh checkout of main: runs main's copy of scripts/deps-merge-gate.mjs on the
 #                   PR head, waits for every check (test, live-tests, agent-smoke) to succeed on that exact SHA,
-#                   then enables auto-merge pinned to it. Anything else stays for the owner.
+#                   then enables auto-merge pinned to it: GitHub merges once a maintainer has approved the waiting
+#                   pull_request runs and they are green. Anything else stays for the owner.
 # Anthropic auth: Workload Identity Federation (environment `claude-deps` VARIABLES ANTHROPIC_FEDERATION_RULE_ID,
 # ANTHROPIC_ORGANIZATION_ID, ANTHROPIC_SERVICE_ACCOUNT_ID, ANTHROPIC_WORKSPACE_ID); no API key.
 on:
@@ -219,10 +220,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          WAITING_NOTE: >-
+            Per unire questa PR un maintainer deve avviare i controlli in attesa di approvazione (Approve workflows to run): quelli avviati dal workflow provano lo stesso commit, ma GitHub non li conta per il ruleset.
         run: |
           branch="deps/$(date -u +%Y-%m-%d)"
           title=$(head -n 1 "$RUNNER_TEMP/deps/deps-pr.md")
           tail -n +2 "$RUNNER_TEMP/deps/deps-pr.md" > "$RUNNER_TEMP/deps/body.md"
+          printf '\n%s\n' "$WAITING_NOTE" >> "$RUNNER_TEMP/deps/body.md"
           git switch -c "$branch"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$branch"
           gh label create dipendenze --repo "$REPO" --color 0366d6 --description "Aggiornamenti delle dipendenze" --force

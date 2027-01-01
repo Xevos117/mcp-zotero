@@ -96,11 +96,13 @@ variables `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPI
 `ANTHROPIC_WORKSPACE_ID` in `zotero-live` / `claude-deps`, job permission `id-token: write`); there is no
 Anthropic API key secret. Zotero secrets stay in `zotero-live`.
 
-The deps workflow uses only `GITHUB_TOKEN` on GitHub. Events caused by `GITHUB_TOKEN` start no
-`pull_request`/`push` workflows, so open-pr starts the required ones with `workflow_dispatch` (the one
-exception GitHub allows) on the dependency branch; their check runs attach to the PR head. The gate's
-auto-merge produces a push to `main` that likewise triggers no workflows: every required check already
-ran on the PR, and the weekly live run of `claude-agent-smoke.yml` (Friday) covers `main`.
+The deps and test-tools workflows use only `GITHUB_TOKEN` on GitHub. The `pull_request` runs of a PR opened with
+it wait for a maintainer's approval (`action_required`), so open-pr also starts the required workflows with
+`workflow_dispatch` on the branch. Those runs test the same commit but the ruleset does not count them (seen on
+PR #97): to merge, a maintainer reads the diff and approves the waiting runs, which then skip the live suite
+because that commit already passed it. Until then the auto-merge set by the deps gate stays pending; once the
+approved runs are green it merges. A merge made by the gate produces a push to `main` that triggers no workflows:
+every required check already ran on the PR, and the weekly live run of `claude-agent-smoke.yml` (Friday) covers `main`.
 
 Required checks to set in the ruleset after the stack merges (names as GitHub shows them):
 `test (node 22)`, `test (node 24)`, `test (node 26)`, `live-tests`, `agent-smoke`.
