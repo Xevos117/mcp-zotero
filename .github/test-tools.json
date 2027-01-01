@@ -1,9 +1,9 @@
 {
   "zotero": {
-    "version": "10.0.6",
+    "version": "11.0",
     "sha256": {
-      "x86_64": "246c2574a9ac526abeaf3027ffd22fc45536a5ab25f227bb1df932fca9cedd63",
-      "arm64": "0df2782926a70d2744286640262c9d3e81725bc68182c0d752d855a2b620ea60"
+      "x86_64": "b701b3a1c2350098211724a87dc39dcb15e37046ae818b5ff7010d7b545407ba",
+      "arm64": "fd763bd8bcd2fef1289f6ad770792821cb05a370f45027eba612db40d5f3af5b"
     }
   },
   "wordcraft": {
@@ -14,21 +14,21 @@
     }
   },
   "libreoffice": {
-    "version": "26.2.7.1",
+    "version": "26.8.4.1",
     "sha256": {
-      "x86_64": "7cc840bd089f4779636cb2340f33786e71ce66669fdfbe36fe5c7322edc186ee",
-      "arm64": "5af4603ad64600e00843e938a43cc6fe68011b9be993f67a553bfcb62642cdb8"
+      "x86_64": "85f94dd96f82406b84270e3818666ef3a906a5963105fcf4c8e7724d3e6bff75",
+      "arm64": "8e9b795a09cd27ada8c588e2427485b6fa69d2bd672a733f0811e798b949bc86"
     }
   },
   "npm": {
-    "version": "11.21.0",
-    "sha256": "783e7c92bf73b442fb800c2d6ef3921e86da8894a700fed45140e37916877482"
+    "version": "12.2.3",
+    "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
   },
   "mcp-publisher": {
-    "version": "1.8.1",
+    "version": "1.8.42",
     "sha256": {
-      "x86_64": "a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc",
-      "arm64": "8dd75a6cf6845688b5d4e46df58d3ca26d5c8d233bb0626606e1db82c5e883e4"
+      "x86_64": "f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694",
+      "arm64": "832e55bf3f7c85ea1a7c07a478d4ec55eb4e45a19479f8a05383b2ff2d7278a4"
     }
   }
 }
