@@ -21,14 +21,14 @@
     }
   },
   "npm": {
-    "version": "11.21.0",
-    "sha256": "783e7c92bf73b442fb800c2d6ef3921e86da8894a700fed45140e37916877482"
+    "version": "12.2.3",
+    "sha256": "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
   },
   "mcp-publisher": {
-    "version": "1.8.1",
+    "version": "1.8.42",
     "sha256": {
-      "x86_64": "a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc",
-      "arm64": "8dd75a6cf6845688b5d4e46df58d3ca26d5c8d233bb0626606e1db82c5e883e4"
+      "x86_64": "f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694",
+      "arm64": "832e55bf3f7c85ea1a7c07a478d4ec55eb4e45a19479f8a05383b2ff2d7278a4"
     }
   }
 }
