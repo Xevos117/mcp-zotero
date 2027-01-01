@@ -166,7 +166,7 @@ surprising defaults. Put them in `friction` in claims.json (tool + one sentence 
 ## Step 5b — Visual review of the rendered pages (`agent-out/visual-review.md`)
 
 If `agent-render/index.json` does not exist (a local run without rendered pages), skip this step and write
-no `visual-review.md`. Otherwise `agent-render/` holds PNG pages of documents that Zotero 10 desktop really refreshed (job word-render):
+no `visual-review.md`. Otherwise `agent-render/` holds PNG pages of documents that Zotero desktop really refreshed (job word-render):
 the checklist document of the real corpus (`test/fixtures/corpus`) injected by the product in every style
 (path B: Zotero renders from the `itemData` the product embedded), the same document from the group library,
 the case `proposed` (if Zotero opened its Document Preferences dialog, the user pressed OK on the style it

@@ -1,0 +1,34 @@
+{
+  "zotero": {
+    "version": "11.0",
+    "sha256": {
+      "x86_64": "b701b3a1c2350098211724a87dc39dcb15e37046ae818b5ff7010d7b545407ba",
+      "arm64": "fd763bd8bcd2fef1289f6ad770792821cb05a370f45027eba612db40d5f3af5b"
+    }
+  },
+  "wordcraft": {
+    "version": "0.22.0",
+    "sha256": {
+      "x86_64": "44e619c10939af38dc94b10a5092f3d427899b1dafad6119a5b82aea800d6293",
+      "arm64": "dd4889b9b2feeea6515319d38c1a5137030a5fa758e5cd7c9fed003fed7353da"
+    }
+  },
+  "libreoffice": {
+    "version": "26.8.4.1",
+    "sha256": {
+      "x86_64": "85f94dd96f82406b84270e3818666ef3a906a5963105fcf4c8e7724d3e6bff75",
+      "arm64": "8e9b795a09cd27ada8c588e2427485b6fa69d2bd672a733f0811e798b949bc86"
+    }
+  },
+  "npm": {
+    "version": "11.21.0",
+    "sha256": "783e7c92bf73b442fb800c2d6ef3921e86da8894a700fed45140e37916877482"
+  },
+  "mcp-publisher": {
+    "version": "1.8.1",
+    "sha256": {
+      "x86_64": "a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc",
+      "arm64": "8dd75a6cf6845688b5d4e46df58d3ca26d5c8d233bb0626606e1db82c5e883e4"
+    }
+  }
+}

@@ -1,0 +1,312 @@
+name: Monthly test tools update
+
+# Zotero, WordCraft, LibreOffice, npm and mcp-publisher, pinned in .github/test-tools.json. No agent: everything is
+# decided by scripts/test-tools-update.mjs. Four jobs, least privilege each:
+#   1. find    — newest stable release of each tool published at least 7 days ago; downloads both architectures,
+#                hashes them and compares with the official checksums where they exist.
+#   2. try     — one tool at a time, no secrets: the proxies (or install + validate for the release tools) with only
+#                that version changed.
+#   3. open-pr — one PR with every tool that passed, touching only .github/test-tools.json; starts test.yml and
+#                claude-agent-smoke.yml on the branch with workflow_dispatch, as deps-update does. No auto-merge.
+#   4. issue   — tools that could not be checked or did not pass: one open issue labelled `strumenti-di-test`,
+#                then comments.
+# While a tools/* PR is open nothing is done.
+on:
+  schedule:
+    - cron: "41 9 1 * *" # after deps-update
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-tools-update
+  cancel-in-progress: false
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      tools: ${{ steps.find.outputs.tools }}
+      errors: ${{ steps.find.outputs.errors }}
+    steps:
+      - name: Skip if a tools/* PR is already open
+        id: open
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          open=$(timeout 60 gh pr list --repo "$REPO" --state open --limit 200 --json headRefName,isCrossRepository \
+            --jq '[.[] | select((.isCrossRepository | not) and (.headRefName | startswith("tools/")))] | length')
+          echo "count=$open" >> "$GITHUB_OUTPUT"
+          if [ "$open" != "0" ]; then echo "::notice::a tools/* PR is already open: nothing to do"; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.open.outputs.count == '0'
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.open.outputs.count == '0'
+        timeout-minutes: 3
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Find newer releases and hash them
+        id: find
+        if: steps.open.outputs.count == '0'
+        timeout-minutes: 35
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: timeout 2000 node scripts/test-tools-update.mjs find --out "$RUNNER_TEMP/plan.json"
+      - if: steps.open.outputs.count == '0'
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tools-plan
+          path: ${{ runner.temp }}/plan.json
+          retention-days: 7
+          if-no-files-found: error
+
+  try:
+    name: try (${{ matrix.tool }})
+    needs: find
+    if: needs.find.outputs.tools != '' && needs.find.outputs.tools != '[]'
+    # pinned as the proxy jobs of test.yml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: ${{ fromJSON(needs.find.outputs.tools) }}
+    env:
+      TOOL: ${{ matrix.tool }}
+    defaults:
+      run:
+        shell: bash # pipefail: a failure piped into tee still fails the step
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 3
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 3
+        with:
+          name: tools-plan
+          path: ${{ runner.temp }}/plan
+      # $OUT/tool-result-<tool>/ holds this leg's log and status: the folder travels inside the artifact, because
+      # download-artifact adds none of its own when only one artifact matches
+      - name: Change only this version
+        timeout-minutes: 2
+        run: |
+          OUT="$RUNNER_TEMP/result/tool-result-$TOOL"
+          mkdir -p "$OUT"
+          echo "LOG=$OUT/log.txt" >> "$GITHUB_ENV"
+          timeout 60 node scripts/test-tools-update.mjs apply "$TOOL" --plan "$RUNNER_TEMP/plan/plan.json" 2>&1 | tee -a "$OUT/log.txt"
+      - run: timeout 280 npm ci --ignore-scripts 2>&1 | tee -a "$LOG"
+        timeout-minutes: 5
+      - run: timeout 170 npm run build 2>&1 | tee -a "$LOG"
+        timeout-minutes: 3
+
+      - name: Zotero and WordCraft
+        id: wtools
+        if: matrix.tool == 'zotero' || matrix.tool == 'wordcraft' || matrix.tool == 'libreoffice'
+        uses: ./.github/actions/word-tools
+        timeout-minutes: 8
+      - name: word-proxy
+        if: matrix.tool == 'zotero' || matrix.tool == 'wordcraft'
+        timeout-minutes: 7
+        env:
+          XVFB: Xvfb
+          ZOTERO_DIR: ${{ steps.wtools.outputs.zotero }}
+          WORDCRAFT_CLI: ${{ steps.wtools.outputs.wordcraft }}
+        run: timeout 400 test/word-proxy/ci.sh "$ZOTERO_DIR" "$WORDCRAFT_CLI" "$RUNNER_TEMP/word-proxy" test/word-proxy/expect.json 2>&1 | tee -a "$LOG"
+
+      - name: LibreOffice
+        id: lotools
+        if: matrix.tool == 'zotero' || matrix.tool == 'libreoffice'
+        uses: ./.github/actions/libreoffice-tools
+        timeout-minutes: 10
+      - name: lo-proxy
+        if: "!cancelled() && steps.lotools.outcome == 'success'" # also after a word-proxy failure: one log with both
+        timeout-minutes: 14
+        env:
+          XVFB: Xvfb
+          ZOTERO_DIR: ${{ steps.wtools.outputs.zotero }}
+          SOFFICE: ${{ steps.lotools.outputs.soffice }}
+          UNOPKG: ${{ steps.lotools.outputs.unopkg }}
+          UNO_PYTHON: ${{ steps.lotools.outputs.python }}
+        run: |
+          OXT="$ZOTERO_DIR/integration/libreoffice/Zotero_LibreOffice_Integration.oxt"
+          test -f "$OXT" || { echo "Zotero .oxt not found at $OXT" | tee -a "$LOG"; exit 1; }
+          timeout 780 test/lo-proxy/ci.sh "$ZOTERO_DIR" "$SOFFICE" "$UNOPKG" "$UNO_PYTHON" "$OXT" "$RUNNER_TEMP/lo-proxy" test/word-proxy/expect.json 2>&1 | tee -a "$LOG"
+
+      - name: Install the release tool
+        if: matrix.tool == 'npm' || matrix.tool == 'mcp-publisher'
+        uses: ./.github/actions/release-tool
+        timeout-minutes: 3
+        with:
+          tool: ${{ matrix.tool }}
+      # the commands of the publishing job that need no credentials
+      - name: Validate with npm
+        if: matrix.tool == 'npm'
+        timeout-minutes: 10
+        run: |
+          {
+            timeout 280 npm ci --ignore-scripts
+            timeout 170 npm run build
+            timeout 120 npm pack --dry-run --ignore-scripts
+          } 2>&1 | tee -a "$LOG"
+      - name: Validate server.json with mcp-publisher
+        if: matrix.tool == 'mcp-publisher'
+        timeout-minutes: 2
+        run: timeout 90 ./mcp-publisher validate server.json 2>&1 | tee -a "$LOG"
+
+      - name: Result
+        if: always()
+        timeout-minutes: 1
+        env:
+          STATUS: ${{ job.status }}
+        run: |
+          OUT="$RUNNER_TEMP/result/tool-result-$TOOL"
+          mkdir -p "$OUT"
+          echo "$STATUS" > "$OUT/status"
+          if [ -s "$OUT/log.txt" ]; then
+            tail -n 60 "$OUT/log.txt" > "$OUT/tail.txt"
+            mv "$OUT/tail.txt" "$OUT/log.txt"
+          fi
+      - if: always()
+        timeout-minutes: 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tool-result-${{ matrix.tool }}
+          path: ${{ runner.temp }}/result/
+          retention-days: 7
+          if-no-files-found: error
+
+  # No program downloaded by find runs here: only this repository's script and git.
+  open-pr:
+    needs: [find, try]
+    if: "!cancelled() && needs.find.result == 'success' && needs.find.outputs.tools != '' && needs.find.outputs.tools != '[]'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # push tools/<date>
+      pull-requests: write
+      actions: write # workflow_dispatch of the required workflows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 3
+        with:
+          name: tools-plan
+          path: ${{ runner.temp }}/plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 3
+        with:
+          pattern: tool-result-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+      - name: Apply the tools that passed (test-tools.json only)
+        id: apply
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          passed=$(timeout 60 node scripts/test-tools-update.mjs report passed "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/results")
+          if [ -z "$passed" ]; then
+            echo "::notice::no tool passed its trial: no PR"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          timeout 60 node scripts/test-tools-update.mjs report pr "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/results" > "$RUNNER_TEMP/pr.md"
+          timeout 60 node scripts/check-public-text.mjs "$RUNNER_TEMP/pr.md"
+          # shellcheck disable=SC2086 # tool names from a fixed list, validated by apply
+          timeout 60 node scripts/test-tools-update.mjs apply $passed --plan "$RUNNER_TEMP/plan/plan.json"
+          changed=$(git status --porcelain --untracked-files=all | awk '{print $2}')
+          [ "$changed" = ".github/test-tools.json" ] || { echo "::error::unexpected changes: $changed"; exit 1; }
+          if [ ! -f .github/test-tools.json ] || [ -L .github/test-tools.json ]; then echo "::error::test-tools.json is not a regular file"; exit 1; fi
+          git add .github/test-tools.json
+          if git diff --cached --summary | grep -Eq 'mode change|120000'; then echo "::error::file mode change or symlink"; exit 1; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "$(head -n 1 "$RUNNER_TEMP/pr.md")"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push tools/<date>, open the PR and start the required workflows
+        if: steps.apply.outputs.changed == 'true'
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch="tools/$(date -u +%Y-%m-%d)"
+          tail -n +2 "$RUNNER_TEMP/pr.md" > "$RUNNER_TEMP/body.md"
+          git switch -c "$branch"
+          timeout 60 git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$branch"
+          timeout 60 gh pr create --repo "$REPO" --base main --head "$branch" \
+            --title "$(head -n 1 "$RUNNER_TEMP/pr.md")" --body-file "$RUNNER_TEMP/body.md"
+          # events caused by GITHUB_TOKEN start no pull_request workflows
+          timeout 60 gh workflow run test.yml --repo "$REPO" --ref "$branch"
+          timeout 60 gh workflow run claude-agent-smoke.yml --repo "$REPO" --ref "$branch" -f scope=live+agent
+
+  issue:
+    needs: [find, try]
+    if: "!cancelled() && needs.find.result == 'success' && (needs.find.outputs.errors == 'true' || (needs.find.outputs.tools != '' && needs.find.outputs.tools != '[]'))"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 3
+        with:
+          name: tools-plan
+          path: ${{ runner.temp }}/plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.find.outputs.tools != '[]'
+        timeout-minutes: 3
+        with:
+          pattern: tool-result-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+      - name: Open or comment the test tools issue
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          text="$RUNNER_TEMP/issue.md"
+          timeout 60 node scripts/test-tools-update.mjs report issue "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/results" --run-url "$RUN_URL" > "$text"
+          if [ ! -s "$text" ]; then echo "::notice::every tool passed: no issue"; exit 0; fi
+          # logs of programs just downloaded: checked before publishing
+          timeout 60 node scripts/check-public-text.mjs "$text"
+          title=$(head -n 1 "$text")
+          tail -n +2 "$text" > "$RUNNER_TEMP/body.md"
+          # never the `dipendenze` label: an external program reacts to it
+          timeout 60 gh label create strumenti-di-test --repo "$REPO" --color 5319e7 --description "Aggiornamenti degli strumenti di test e di rilascio" --force
+          number=$(timeout 60 gh issue list --repo "$REPO" --label strumenti-di-test --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            timeout 60 gh issue comment "$number" --repo "$REPO" --body-file "$RUNNER_TEMP/body.md"
+          else
+            timeout 60 gh issue create --repo "$REPO" --title "$title" --body-file "$RUNNER_TEMP/body.md" --label strumenti-di-test
+          fi

@@ -1,0 +1,42 @@
+name: release-tool
+description: >-
+  One of the release programs at the version and sha256 of .github/test-tools.json: npm (installed globally from the
+  verified registry tarball) or mcp-publisher (unpacked into the working directory as ./mcp-publisher). Used by
+  release.yml and by the trial of test-tools-update.yml, so both install the same way. Composite steps cannot carry
+  timeout-minutes: every command has its own timeout and the calling step sets timeout-minutes.
+inputs:
+  tool:
+    description: npm or mcp-publisher
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Download, verify and install
+      shell: bash
+      env:
+        TOOL: ${{ inputs.tool }}
+      run: |
+        set -euo pipefail
+        tools() { timeout 30 node "$GITHUB_ACTION_PATH/../../../scripts/test-tools-update.mjs" get "$@"; }
+        fetch() { timeout 150 curl -sSfL --retry 2 --max-time 120 -o "$1" "$2"; }
+        version=$(tools "$TOOL" version)
+        case "$TOOL" in
+          npm)
+            sha256=$(tools npm sha256)
+            fetch "$RUNNER_TEMP/npm.tgz" "https://registry.npmjs.org/npm/-/npm-${version}.tgz"
+            printf '%s  %s\n' "$sha256" "$RUNNER_TEMP/npm.tgz" | sha256sum -c -
+            timeout 120 npm install -g "$RUNNER_TEMP/npm.tgz" --ignore-scripts
+            test "$(npm --version)" = "$version" ;;
+          mcp-publisher)
+            case "$RUNNER_ARCH" in
+              X64) arch=x86_64 asset=linux_amd64 ;;
+              ARM64) arch=arm64 asset=linux_arm64 ;;
+              *) echo "::error::release-tool: unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
+            esac
+            sha256=$(tools mcp-publisher sha256 "$arch")
+            fetch "$RUNNER_TEMP/mcp-publisher.tar.gz" \
+              "https://github.com/modelcontextprotocol/registry/releases/download/v${version}/mcp-publisher_${asset}.tar.gz"
+            printf '%s  %s\n' "$sha256" "$RUNNER_TEMP/mcp-publisher.tar.gz" | sha256sum -c -
+            timeout 60 tar xzf "$RUNNER_TEMP/mcp-publisher.tar.gz" mcp-publisher ;;
+          *) echo "::error::release-tool: unknown tool $TOOL"; exit 1 ;;
+        esac

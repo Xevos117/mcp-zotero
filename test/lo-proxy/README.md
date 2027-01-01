@@ -30,7 +30,7 @@ XVFB=Xvfb timeout 780 test/lo-proxy/ci.sh <zotero-dir> <lo>/program/soffice <lo>
 ```
 
 Zotero's full debug log stays in `<out>/<session>/zotero.log` and is never uploaded. The LibreOffice version and its
-sha256 (per architecture) are pinned in `.github/actions/libreoffice-tools/action.yml` and updated by hand; the
+sha256 (per architecture) are pinned in `.github/test-tools.json`, updated monthly by `test-tools-update.yml`; the
 `.oxt` comes from the Zotero build that `word-tools` downloads. The driver relies on Zotero internals (the
 `org.zotero.integration.ooo.ZoteroOpenOfficeIntegration` UNO service and the `Integration: LibreOffice-<cmd>
 complete` debug line): re-check them on every Zotero update.

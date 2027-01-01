@@ -32,7 +32,7 @@ citazione, salvataggio e riapertura), che word-proxy non copre. Gli esiti si reg
 
 ## Ipotesi su Word: decise da word-proxy
 
-Decise con Zotero 10.0.6 + `wordcraft-cli` 0.8.0 nel job `word-proxy` (aspettative in `test/word-proxy/expect.json`,
+Decise all'origine con Zotero 10.0.6 + `wordcraft-cli` 0.8.0 nel job `word-proxy` (versioni attuali in `.github/test-tools.json`) (aspettative in `test/word-proxy/expect.json`,
 sezione "word-proxy" di `test/TEST_CASES.md`). Un controllo a campione in Word vero del fix H-W1 resta utile (il plugin Word legge le preferenze dalle proprietà `ZOTERO_PREF_*` concatenate).
 
 | # | Ipotesi | Esito in word-proxy |

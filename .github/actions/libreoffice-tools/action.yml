@@ -22,27 +22,28 @@ outputs:
 runs:
   using: composite
   steps:
-    # Versions are updated by hand (version + sha256 + cache key), not by deps-update: TDF is not an npm package.
+    # Version and sha256 come from .github/test-tools.json (updated monthly by test-tools-update.yml); the script
+    # validates the whole file, a missing or malformed value stops the job.
     # downloadarchive.documentfoundation.org publishes both x86_64 (CI runner) and aarch64 deb tarballs.
     - name: Versions
       id: versions
       shell: bash
       run: |
         set -euo pipefail
+        # The download path segment is x86_64/aarch64, but the x86_64 file and its inner directory use "x86-64"
+        case "$RUNNER_ARCH" in
+          X64) arch=x86_64 lo_arch_dir=x86_64 lo_arch=x86-64 ;;
+          ARM64) arch=arm64 lo_arch_dir=aarch64 lo_arch=aarch64 ;;
+          *) echo "::error::libreoffice-tools: unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
+        esac
+        tools() { timeout 30 node "$GITHUB_ACTION_PATH/../../../scripts/test-tools-update.mjs" get "$@"; }
+        lo=$(tools libreoffice version)
+        lo_sha256=$(tools libreoffice sha256 "$arch")
         {
-          echo "lo=26.2.7.1"
-          # The download path segment is x86_64/aarch64, but the x86_64 file and its inner directory use "x86-64"
-          case "$RUNNER_ARCH" in
-            X64)
-              echo "lo_arch_dir=x86_64"
-              echo "lo_arch=x86-64"
-              echo "lo_sha256=7cc840bd089f4779636cb2340f33786e71ce66669fdfbe36fe5c7322edc186ee" ;;
-            ARM64)
-              echo "lo_arch_dir=aarch64"
-              echo "lo_arch=aarch64"
-              echo "lo_sha256=5af4603ad64600e00843e938a43cc6fe68011b9be993f67a553bfcb62642cdb8" ;;
-            *) echo "::error::libreoffice-tools: unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
-          esac
+          echo "lo=$lo"
+          echo "lo_arch_dir=$lo_arch_dir"
+          echo "lo_arch=$lo_arch"
+          echo "lo_sha256=$lo_sha256"
         } >> "$GITHUB_OUTPUT"
     - name: System packages (poppler for the render, Xvfb, X/font libraries; a JRE only if none is present)
       shell: bash
