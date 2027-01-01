@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Dependencies
+
+- `zotero-api-client` 0.53.0 → 0.54.0
+
 ## [2.2.0] - 2026-12-29
 
 ### Added
