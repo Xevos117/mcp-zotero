@@ -4,9 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.2.1] - 2027-01-01
+
 ### Dependencies
 
 - `zotero-api-client` 0.53.0 → 0.54.0
+- `fast-xml-parser` 5.12.1 → 5.12.2
 
 ## [2.2.0] - 2026-12-29
 

@@ -797,7 +797,7 @@ Server avviato con `ZOTERO_LIBRARY_TYPE=group`, `ZOTERO_LIBRARY_ID=777` (e `ZOTE
 ## word-proxy (job di `test.yml`, `test/word-proxy/`)
 Zotero 10.0.6 desktop (build ufficiale, sha256 fissato) sotto Xvfb esegue Refresh / Document Preferences sui docx
 iniettati da `build/server.js` (corpus reale, librerie segnaposto `users/000000` e `groups/777`, API Zotero finta)
-attraverso `wordcraft-cli` 0.8.0 (protocollo word-processor di Zotero). Un plugin di test registra e risponde ai
+attraverso `wordcraft-cli` 0.22.0 (protocollo word-processor di Zotero). Un plugin di test registra e risponde ai
 dialoghi. Ogni passo è confrontato con `test/word-proxy/expect.json` da `verify.mjs`; `compare.mjs` confronta la
 bibliografia dalla libreria locale con quella dall'`itemData` incorporato. Nessun account, nessun segreto.
 | ID | Scenario | Atteso |
