@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Dependencies
+
+- `fast-xml-parser` 5.12.1 → 5.12.2
+- `@anthropic-ai/claude-agent-sdk` 0.3.356 → 0.3.358 (dev)
+
 ## [2.2.0] - 2026-12-29
 
 ### Added
