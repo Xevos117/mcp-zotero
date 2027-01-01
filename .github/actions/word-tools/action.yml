@@ -21,18 +21,18 @@ runs:
         set -euo pipefail
         {
           echo "zotero=10.0.6"
-          echo "wordcraft=0.8.0"
+          echo "wordcraft=0.22.0"
           case "$RUNNER_ARCH" in
             X64)
               echo "zotero_arch=x86_64"
               echo "zotero_sha256=246c2574a9ac526abeaf3027ffd22fc45536a5ab25f227bb1df932fca9cedd63"
               echo "wordcraft_arch=x86_64"
-              echo "wordcraft_sha256=0ece07cf3d91b923dfd80f90310e04983bde66f0279c6b60ddce89596dde0ddf" ;;
+              echo "wordcraft_sha256=44e619c10939af38dc94b10a5092f3d427899b1dafad6119a5b82aea800d6293" ;;
             ARM64)
               echo "zotero_arch=arm64"
               echo "zotero_sha256=0df2782926a70d2744286640262c9d3e81725bc68182c0d752d855a2b620ea60"
               echo "wordcraft_arch=aarch64"
-              echo "wordcraft_sha256=a862de2256e43c987dc8ea009ba52ac25db34091fd649b666133931ac68e02cc" ;;
+              echo "wordcraft_sha256=dd4889b9b2feeea6515319d38c1a5137030a5fa758e5cd7c9fed003fed7353da" ;;
             *) echo "::error::word-tools: unsupported runner architecture $RUNNER_ARCH"; exit 1 ;;
           esac
         } >> "$GITHUB_OUTPUT"
